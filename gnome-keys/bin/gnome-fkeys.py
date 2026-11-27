@@ -62,6 +62,10 @@ def run_bg(cmd):
     subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def play_ubuntu_volume_sound():
+    subprocess.Popen(['canberra-gtk-play', '-i', 'audio-volume-change'],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 def vol_down(): tap(ecodes.KEY_VOLUMEDOWN)
 def vol_up(): tap(ecodes.KEY_VOLUMEUP)
 
@@ -109,6 +113,7 @@ def handle_fkey(code, value):
         if value == 1:
             emit(ecodes.KEY_LEFTALT, 0); emit(ecodes.KEY_RIGHTALT, 0)
             holds[code].start()
+            play_ubuntu_volume_sound()
         elif value == 0:
             holds[code].stop_hold()
             if alt:
@@ -145,16 +150,17 @@ def handle_fkey(code, value):
     if code == ecodes.KEY_F8:
         if value in (1,2):
             tap(ecodes.KEY_MUTE)
+            if value == 1: play_ubuntu_volume_sound()
         return True
     if code == ecodes.KEY_F9:
         if value == 1:
-            tap(ecodes.KEY_VOLUMEDOWN)
+            tap(ecodes.KEY_VOLUMEDOWN); play_ubuntu_volume_sound()
         elif value == 2:
             tap(ecodes.KEY_VOLUMEDOWN)
         return True
     if code == ecodes.KEY_F10:
         if value == 1:
-            tap(ecodes.KEY_VOLUMEUP)
+            tap(ecodes.KEY_VOLUMEUP); play_ubuntu_volume_sound()
         elif value == 2:
             tap(ecodes.KEY_VOLUMEUP)
         return True
