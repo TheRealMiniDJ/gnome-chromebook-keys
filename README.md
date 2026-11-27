@@ -2,13 +2,23 @@
 
 Repo met mijn Chromebook+Ubuntu GNOME setup.
 
-## Installeren op een ander Ubuntu GNOME Chromebook
+## Snel installeren (alles)
 
 ```bash
 git clone https://github.com/TheRealMiniDJ/gnome-chromebook-keys.git
-cd gnome-chromebook-keys/gnome-keys
+cd gnome-chromebook-keys
 ./install.sh
 ```
+
+## Alles + AC-freeze workaround
+
+```bash
+git clone https://github.com/TheRealMiniDJ/gnome-chromebook-keys.git
+cd gnome-chromebook-keys
+./freeze
+```
+
+`./freeze` is hetzelfde als `./install.sh --with-ac-freeze-workaround` (alleen gebruiken bij bekende `GOOG0003:00` AC-unplug freeze).
 
 ## Wat zit erin
 
