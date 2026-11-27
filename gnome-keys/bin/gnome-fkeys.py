@@ -1,16 +1,11 @@
 #!/usr/bin/env python3
 import os, subprocess, threading, signal, sys, time
-from evdev import InputDevice, UInput, ecodes
+from evdev import InputDevice, UInput, ecodes, list_devices
 
-import traceback
-LOGF='/tmp/opencode/fkeys-debug.log'
 def log(*a):
-    try:
-        with open(LOGF,'a') as f: f.write(str(a)+'\n')
-    except: pass
+    pass
 
-DEV = '/dev/input/event3'
-BRIGHT_STEP = '/home/deminidj/.local/bin/gnome-brightness-step'
+BRIGHT_STEP = os.path.expanduser('~/.local/bin/gnome-brightness-step')
 
 # Keys we care about
 FKEYS = {ecodes.KEY_F1, ecodes.KEY_F2, ecodes.KEY_F3, ecodes.KEY_F4, ecodes.KEY_F5,
@@ -166,6 +161,34 @@ def handle_fkey(code, value):
         return True
     return False
 
+def find_keyboard():
+    candidates = []
+    for path in list_devices():
+        try:
+            d = InputDevice(path)
+        except Exception:
+            continue
+        name = (d.name or '').lower()
+        caps = d.capabilities().get(ecodes.EV_KEY, [])
+        if not caps:
+            continue
+        # skip our own virtual/uinput devices
+        if 'gnome-fkeys' in name or 'ydotool' in name or 'virtual' in name:
+            continue
+        has_fkeys = all(k in caps for k in [ecodes.KEY_F1, ecodes.KEY_F6, ecodes.KEY_F10])
+        if not has_fkeys:
+            continue
+        score = 0
+        if 'at translated set 2 keyboard' in name: score += 100
+        if 'keyboard' in name: score += 20
+        if 'internal' in name: score += 10
+        if 'spi' in (d.phys or '').lower(): score += 5
+        candidates.append((score, path, d.name))
+    if not candidates:
+        return None
+    candidates.sort(reverse=True)
+    return candidates[0][1]
+
 def main():
     global dev, ui, alt, meta_phys, meta_pending, meta_forwarded, meta_used
     signal.signal(signal.SIGTERM, cleanup)
@@ -177,7 +200,11 @@ def main():
             meta_used = False
             for h in holds.values():
                 h.stop_hold()
-            dev = InputDevice(DEV)
+            devpath = find_keyboard()
+            if not devpath:
+                time.sleep(2)
+                continue
+            dev = InputDevice(devpath)
             caps = dev.capabilities()
             keys = set(caps.get(ecodes.EV_KEY, []))
             for k in [ecodes.KEY_BRIGHTNESSDOWN, ecodes.KEY_BRIGHTNESSUP, ecodes.KEY_VOLUMEDOWN, ecodes.KEY_VOLUMEUP, ecodes.KEY_MUTE,
@@ -187,8 +214,6 @@ def main():
             ui = UInput({ecodes.EV_KEY: list(keys)}, name='gnome-fkeys-virtual')
             dev.grab()
             for ev in dev.read_loop():
-                if ev.type == ecodes.EV_KEY and ev.code in (ecodes.KEY_F1,ecodes.KEY_F2,ecodes.KEY_F3,ecodes.KEY_F6,ecodes.KEY_F7):
-                    log('ev', ev.code, ev.value, 'alt', alt)
                 if ev.type != ecodes.EV_KEY:
                     ui.write_event(ev); ui.syn(); continue
                 if ev.code in (ecodes.KEY_LEFTALT, ecodes.KEY_RIGHTALT):
