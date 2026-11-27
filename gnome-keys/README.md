@@ -19,8 +19,8 @@ Installeert de aangepaste toetsen voor Ubuntu GNOME op Chromebooks.
 ## Installeren op een ander apparaat
 
 ```bash
-git clone <REPO_ADRES>
-cd <REPO_NAAM>/gnome-keys
+git clone https://github.com/TheRealMiniDJ/gnome-chromebook-keys.git
+cd gnome-chromebook-keys/gnome-keys
 ./install.sh
 ```
 

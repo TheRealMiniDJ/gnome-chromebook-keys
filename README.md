@@ -7,8 +7,8 @@ Bevat herbruikbare setup scripts/configs.
 Op een ander Ubuntu GNOME Chromebook:
 
 ```bash
-git clone <REPO_ADRES>
-cd <REPO_NAAM>
+git clone https://github.com/TheRealMiniDJ/gnome-chromebook-keys.git
+cd gnome-chromebook-keys
 ./gnome-keys/install.sh
 ```
 
