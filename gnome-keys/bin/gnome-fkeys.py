@@ -72,8 +72,8 @@ def vol_up(): tap(ecodes.KEY_VOLUMEUP)
 holds = {
     ecodes.KEY_F6: Hold(lambda: tap(ecodes.KEY_BRIGHTNESSDOWN)),
     ecodes.KEY_F7: Hold(lambda: tap(ecodes.KEY_BRIGHTNESSUP)),
-    ecodes.KEY_F9: Hold(vol_down),
-    ecodes.KEY_F10: Hold(vol_up),
+    ecodes.KEY_F9: Hold(lambda: (tap(ecodes.KEY_VOLUMEDOWN), play_ubuntu_volume_sound())),
+    ecodes.KEY_F10: Hold(lambda: (tap(ecodes.KEY_VOLUMEUP), play_ubuntu_volume_sound())),
 }
 
 def cleanup(*_):
@@ -113,7 +113,6 @@ def handle_fkey(code, value):
         if value == 1:
             emit(ecodes.KEY_LEFTALT, 0); emit(ecodes.KEY_RIGHTALT, 0)
             holds[code].start()
-            play_ubuntu_volume_sound()
         elif value == 0:
             holds[code].stop_hold()
             if alt:
@@ -153,16 +152,14 @@ def handle_fkey(code, value):
             if value == 1: play_ubuntu_volume_sound()
         return True
     if code == ecodes.KEY_F9:
-        if value == 1:
-            tap(ecodes.KEY_VOLUMEDOWN); play_ubuntu_volume_sound()
-        elif value == 2:
+        if value in (1,2):
             tap(ecodes.KEY_VOLUMEDOWN)
+            play_ubuntu_volume_sound()
         return True
     if code == ecodes.KEY_F10:
-        if value == 1:
-            tap(ecodes.KEY_VOLUMEUP); play_ubuntu_volume_sound()
-        elif value == 2:
+        if value in (1,2):
             tap(ecodes.KEY_VOLUMEUP)
+            play_ubuntu_volume_sound()
         return True
     return False
 
