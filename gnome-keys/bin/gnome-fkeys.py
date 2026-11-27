@@ -23,11 +23,12 @@ class Hold:
         self.pressed = False
         self.stop = threading.Event()
         self.thread = None
-    def start(self):
+    def start(self, fire_now=True):
         if self.pressed: return
         self.pressed = True
         self.stop.clear()
-        self.fn()
+        if fire_now:
+            self.fn()
         self.thread = threading.Thread(target=self._loop, daemon=True)
         self.thread.start()
     def _loop(self):
@@ -46,8 +47,9 @@ meta_phys = set()      # physically held meta keys
 meta_pending = set()   # meta keys suppressed, not forwarded to GNOME
 meta_forwarded = set() # meta keys forwarded to GNOME
 meta_used = False      # a Super+F* combo consumed during this hold
-vol_active = None      # KEY_F9 or KEY_F10 while held, for direction switching
+vol_active = None      # KEY_F9 or KEY_F10 while held
 vol_held = []          # ordered physically held volume keys
+vol_hold = None
 
 def emit(code, value):
     ui.write(ecodes.EV_KEY, code, value)
@@ -85,18 +87,39 @@ def get_volume():
     except Exception:
         return None
 
-def vol_down():
-    tap(ecodes.KEY_VOLUMEDOWN)
-
-def vol_up():
-    tap(ecodes.KEY_VOLUMEUP)
-
 holds = {
     ecodes.KEY_F6: Hold(lambda: tap(ecodes.KEY_BRIGHTNESSDOWN)),
     ecodes.KEY_F7: Hold(lambda: tap(ecodes.KEY_BRIGHTNESSUP)),
-    ecodes.KEY_F9: Hold(vol_down),
-    ecodes.KEY_F10: Hold(vol_up),
 }
+
+def vol_tap(code):
+    tap(ecodes.KEY_VOLUMEDOWN if code == ecodes.KEY_F9 else ecodes.KEY_VOLUMEUP)
+
+def vol_ensure_hold():
+    global vol_hold
+    if vol_hold is None:
+        vol_hold = Hold(lambda: vol_tap(vol_active) if vol_active in (ecodes.KEY_F9, ecodes.KEY_F10) else None)
+
+def vol_press(code):
+    global vol_active
+    if code not in vol_held:
+        vol_held.append(code)
+    vol_active = code
+    vol_tap(code)
+    play_ubuntu_volume_sound()
+    vol_ensure_hold()
+    if vol_hold.pressed:
+        vol_hold.stop_hold()
+    vol_hold.start(fire_now=False)
+
+def vol_release(code):
+    global vol_active
+    if code in vol_held:
+        vol_held.remove(code)
+    if vol_active == code:
+        vol_active = vol_held[-1] if vol_held else None
+    if vol_active is None and vol_hold and vol_hold.pressed:
+        vol_hold.stop_hold()
 
 def cleanup(*_):
     global dev, ui
@@ -134,10 +157,9 @@ def handle_fkey(code, value):
     if alt and not (meta_phys or meta_pending or meta_forwarded) and code in (ecodes.KEY_F9, ecodes.KEY_F10):
         if value == 1:
             emit(ecodes.KEY_LEFTALT, 0); emit(ecodes.KEY_RIGHTALT, 0)
-            holds[code].start()
-            play_ubuntu_volume_sound()
+            vol_press(code)
         elif value == 0:
-            holds[code].stop_hold()
+            vol_release(code)
             if alt:
                 emit(ecodes.KEY_LEFTALT, 1)
         return True
@@ -175,23 +197,11 @@ def handle_fkey(code, value):
             play_ubuntu_volume_sound()
         return True
     if code in (ecodes.KEY_F9, ecodes.KEY_F10):
-        global vol_active, vol_held
-        def _tap_dir(c):
-            tap(ecodes.KEY_VOLUMEDOWN if c == ecodes.KEY_F9 else ecodes.KEY_VOLUMEUP)
         if value == 1:
-            if code not in vol_held:
-                vol_held.append(code)
-            vol_active = code
-            _tap_dir(code)
-            play_ubuntu_volume_sound()
-        elif value == 2:
-            if vol_active in (ecodes.KEY_F9, ecodes.KEY_F10):
-                _tap_dir(vol_active)
+            vol_press(code)
         elif value == 0:
-            if code in vol_held:
-                vol_held.remove(code)
-            if vol_active == code:
-                vol_active = vol_held[-1] if vol_held else None
+            vol_release(code)
+        # ignore value==2 (autorepeat) - we use internal timer
         return True
     return False
 
@@ -234,6 +244,8 @@ def main():
             meta_used = False
             vol_active = None
             vol_held.clear()
+            if vol_hold and vol_hold.pressed:
+                vol_hold.stop_hold()
             for h in holds.values():
                 h.stop_hold()
             devpath = find_keyboard()
