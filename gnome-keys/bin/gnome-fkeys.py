@@ -46,6 +46,7 @@ meta_phys = set()      # physically held meta keys
 meta_pending = set()   # meta keys suppressed, not forwarded to GNOME
 meta_forwarded = set() # meta keys forwarded to GNOME
 meta_used = False      # a Super+F* combo consumed during this hold
+vol_active = None      # KEY_F9 or KEY_F10 while held, for direction switching
 
 def emit(code, value):
     ui.write(ecodes.EV_KEY, code, value)
@@ -172,23 +173,20 @@ def handle_fkey(code, value):
             tap(ecodes.KEY_MUTE)
             play_ubuntu_volume_sound()
         return True
-    if code == ecodes.KEY_F9:
+    if code in (ecodes.KEY_F9, ecodes.KEY_F10):
+        global vol_active
         if value == 1:
-            if holds[ecodes.KEY_F10].pressed:
-                holds[ecodes.KEY_F10].stop_hold()
-            tap(ecodes.KEY_VOLUMEDOWN)
+            vol_active = code
+            tap(ecodes.KEY_VOLUMEDOWN if code == ecodes.KEY_F9 else ecodes.KEY_VOLUMEUP)
             play_ubuntu_volume_sound()
         elif value == 2:
-            tap(ecodes.KEY_VOLUMEDOWN)
-        return True
-    if code == ecodes.KEY_F10:
-        if value == 1:
-            if holds[ecodes.KEY_F9].pressed:
-                holds[ecodes.KEY_F9].stop_hold()
-            tap(ecodes.KEY_VOLUMEUP)
-            play_ubuntu_volume_sound()
-        elif value == 2:
-            tap(ecodes.KEY_VOLUMEUP)
+            if vol_active in (ecodes.KEY_F9, ecodes.KEY_F10):
+                tap(ecodes.KEY_VOLUMEDOWN if vol_active == ecodes.KEY_F9 else ecodes.KEY_VOLUMEUP)
+            else:
+                tap(ecodes.KEY_VOLUMEDOWN if code == ecodes.KEY_F9 else ecodes.KEY_VOLUMEUP)
+        elif value == 0:
+            if vol_active == code:
+                vol_active = None
         return True
     return False
 
@@ -221,7 +219,7 @@ def find_keyboard():
     return candidates[0][1]
 
 def main():
-    global dev, ui, alt, meta_phys, meta_pending, meta_forwarded, meta_used
+    global dev, ui, alt, meta_phys, meta_pending, meta_forwarded, meta_used, vol_active
     signal.signal(signal.SIGTERM, cleanup)
     signal.signal(signal.SIGINT, cleanup)
     while True:
@@ -229,6 +227,7 @@ def main():
             alt = False
             meta_phys.clear(); meta_pending.clear(); meta_forwarded.clear()
             meta_used = False
+            vol_active = None
             for h in holds.values():
                 h.stop_hold()
             devpath = find_keyboard()
