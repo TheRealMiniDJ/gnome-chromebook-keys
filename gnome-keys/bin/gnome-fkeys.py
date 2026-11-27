@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import os, subprocess, threading, signal, sys, time
+import os, subprocess, threading, signal, sys, time, re
 from evdev import InputDevice, UInput, ecodes, list_devices
 
 def log(*a):
@@ -74,8 +74,26 @@ def play_ubuntu_volume_sound():
     subprocess.Popen(['canberra-gtk-play', '-i', 'audio-volume-change'],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-def vol_down(): tap(ecodes.KEY_VOLUMEDOWN)
-def vol_up(): tap(ecodes.KEY_VOLUMEUP)
+def get_volume():
+    try:
+        out = subprocess.check_output(['wpctl', 'get-volume', '@DEFAULT_AUDIO_SINK@'],
+                                      text=True, stderr=subprocess.DEVNULL).strip()
+        m = re.search(r'Volume:\s*([0-9.]+)', out)
+        return float(m.group(1)) if m else None
+    except Exception:
+        return None
+
+def vol_down():
+    v = get_volume()
+    tap(ecodes.KEY_VOLUMEDOWN)
+    if v is None or v > 0.0:
+        play_ubuntu_volume_sound()
+
+def vol_up():
+    v = get_volume()
+    tap(ecodes.KEY_VOLUMEUP)
+    if v is None or v < 1.0:
+        play_ubuntu_volume_sound()
 
 holds = {
     ecodes.KEY_F6: Hold(lambda: tap(ecodes.KEY_BRIGHTNESSDOWN)),
@@ -121,7 +139,6 @@ def handle_fkey(code, value):
         if value == 1:
             emit(ecodes.KEY_LEFTALT, 0); emit(ecodes.KEY_RIGHTALT, 0)
             holds[code].start()
-            play_ubuntu_volume_sound()
         elif value == 0:
             holds[code].stop_hold()
             if alt:
@@ -156,21 +173,17 @@ def handle_fkey(code, value):
         elif value == 0: holds[code].stop_hold()
         return True
     if code == ecodes.KEY_F8:
-        if value in (1,2):
+        if value == 1:
             tap(ecodes.KEY_MUTE)
-            if value == 1: play_ubuntu_volume_sound()
+            play_ubuntu_volume_sound()
         return True
     if code == ecodes.KEY_F9:
-        if value == 1:
-            tap(ecodes.KEY_VOLUMEDOWN); play_ubuntu_volume_sound()
-        elif value == 2:
-            tap(ecodes.KEY_VOLUMEDOWN)
+        if value == 1: holds[code].start()
+        elif value == 0: holds[code].stop_hold()
         return True
     if code == ecodes.KEY_F10:
-        if value == 1:
-            tap(ecodes.KEY_VOLUMEUP); play_ubuntu_volume_sound()
-        elif value == 2:
-            tap(ecodes.KEY_VOLUMEUP)
+        if value == 1: holds[code].start()
+        elif value == 0: holds[code].stop_hold()
         return True
     return False
 
