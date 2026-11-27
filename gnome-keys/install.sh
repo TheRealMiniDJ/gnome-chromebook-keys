@@ -2,12 +2,19 @@
 set -euo pipefail
 
 # Installeert de GNOME/Chromebook key-setup op een Ubuntu GNOME apparaat.
-# Gebruik: ./install.sh
+# Gebruik: ./install.sh [--with-ac-freeze-workaround]
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 BIN_DIR="$HOME/.local/bin"
 APP_DIR="$HOME/.local/share/applications"
 SYS_USER_DIR="$HOME/.config/systemd/user"
+WITH_AC_FIX=0
+for arg in "$@"; do
+  case "$arg" in
+    --with-ac-freeze-workaround) WITH_AC_FIX=1 ;;
+    *) echo "Onbekende optie: $arg"; exit 2 ;;
+  esac
+done
 
 need_cmd() { command -v "$1" >/dev/null 2>&1; }
 
@@ -57,6 +64,12 @@ fi
 echo "==> GNOME instellingen toepassen"
 # Belangrijk: geen werkruimte/dash-to-dock/Super+1..10 aanpassingen.
 
+gsettings set org.gnome.desktop.wm.preferences mouse-button-modifier '<Super>'
+gsettings set org.gnome.desktop.wm.keybindings cycle-group "@as []"
+gsettings set org.gnome.desktop.wm.keybindings cycle-group-backward "@as []"
+gsettings set org.gnome.desktop.wm.keybindings begin-move "@as []"
+gsettings set org.gnome.desktop.wm.keybindings toggle-maximized "@as []"
+
 gsettings set org.gnome.desktop.wm.keybindings toggle-fullscreen "['F4']"
 gsettings set org.gnome.shell.keybindings show-screenshot-ui "['F5']"
 gsettings set org.gnome.settings-daemon.plugins.media-keys volume-mute "['F8']"
@@ -72,20 +85,20 @@ SUB="org.gnome.settings-daemon.plugins.media-keys.custom-keybinding"
 BASE="/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings"
 
 python3 - <<'PY'
-import ast, subprocess
+import ast, subprocess, os
 schema='org.gnome.settings-daemon.plugins.media-keys'
 sub='org.gnome.settings-daemon.plugins.media-keys.custom-keybinding'
 base='/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings'
+home=os.path.expanduser('~')
 wanted=[
   {'name':'Browser','command':'firefox','binding':'<Super>b'},
   {'name':'Bestanden','command':'nautilus','binding':'<Super>f'},
   {'name':'Terminal','command':'ptyxis','binding':'<Super>t'},
-  {'name':'Delete','command':__import__('os').path.expanduser('~/.local/bin/gnome-send-key Delete'),'binding':'<Super>BackSpace'},
-  {'name':'Emote','command':__import__('os').path.expanduser('~/.local/bin/open-emote.sh'),'binding':'<Super>period'},
+  {'name':'Delete','command':f'{home}/.local/bin/gnome-send-key Delete','binding':'<Super>BackSpace'},
+  {'name':'Emote','command':f'{home}/.local/bin/open-emote.sh','binding':'<Super>period'},
 ]
 cur=subprocess.check_output(['gsettings','get',schema,'custom-keybindings'],text=True).strip()
 paths=[] if cur=='@as []' else ast.literal_eval(cur)
-# build binding->path
 by_binding={}
 for p in paths:
     b=subprocess.check_output(['gsettings','get',f'{sub}:{p}','binding'],text=True).strip().strip("'")
@@ -113,7 +126,17 @@ echo "==> systemd user service"
 systemctl --user daemon-reload
 systemctl --user enable --now gnome-fkeys.service
 
+if [ "$WITH_AC_FIX" -eq 1 ]; then
+  echo "==> AC freeze workaround (optioneel, vereist sudo)"
+  if [ -x "$SCRIPT_DIR/../ac-freeze-workaround/install.sh" ]; then
+    sudo "$SCRIPT_DIR/../ac-freeze-workaround/install.sh"
+  else
+    echo "ac-freeze-workaround/install.sh niet gevonden"
+  fi
+fi
+
 echo
 echo "Klaar."
 echo "- Log uit/in als F-keys/Super nog niet goed werken (nodig voor input-groep/uinput)."
 echo "- Test: F1-F10 acties, Super+F1..F12 echte F-toetsen, Alt+F6/F7, Alt+F9/F10, Super+."
+echo "- Optioneel: ./install.sh --with-ac-freeze-workaround (alleen bij bekende GOOG0003:00 AC-unplug freeze)."

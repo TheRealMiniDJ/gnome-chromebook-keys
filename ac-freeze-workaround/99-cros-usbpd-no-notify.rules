@@ -1,0 +1,4 @@
+# Prevent ChromeOS USBPD notify ACPI device from causing AC unplug/freezes on affected HP/Chromebook EC platforms.
+# Only unbind GOOG0003:00 (notify). Do not touch GOOG0004:00 charger.
+ACTION=="add", SUBSYSTEM=="platform", KERNEL=="GOOG0003:00", \
+  RUN+="/bin/sh -c 'echo GOOG0003:00 > /sys/bus/platform/drivers/cros-usbpd-notify-acpi/unbind'"

@@ -1,0 +1,12 @@
+[Unit]
+Description=Workaround: unbind ChromeOS USBPD notify ACPI device to avoid AC unplug freeze
+Documentation=file:///usr/share/deminidj-opencode/scripts/fix-ac-unplug-freeze.sh
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/fix-cros-usbpd-unbind.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
