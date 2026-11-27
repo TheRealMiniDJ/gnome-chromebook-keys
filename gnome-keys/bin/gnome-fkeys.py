@@ -47,6 +47,7 @@ meta_pending = set()   # meta keys suppressed, not forwarded to GNOME
 meta_forwarded = set() # meta keys forwarded to GNOME
 meta_used = False      # a Super+F* combo consumed during this hold
 vol_active = None      # KEY_F9 or KEY_F10 while held, for direction switching
+vol_held = []          # ordered physically held volume keys
 
 def emit(code, value):
     ui.write(ecodes.EV_KEY, code, value)
@@ -174,23 +175,23 @@ def handle_fkey(code, value):
             play_ubuntu_volume_sound()
         return True
     if code in (ecodes.KEY_F9, ecodes.KEY_F10):
-        global vol_active
-        other = ecodes.KEY_F10 if code == ecodes.KEY_F9 else ecodes.KEY_F9
+        global vol_active, vol_held
+        def _tap_dir(c):
+            tap(ecodes.KEY_VOLUMEDOWN if c == ecodes.KEY_F9 else ecodes.KEY_VOLUMEUP)
         if value == 1:
+            if code not in vol_held:
+                vol_held.append(code)
             vol_active = code
-            tap(ecodes.KEY_VOLUMEDOWN if code == ecodes.KEY_F9 else ecodes.KEY_VOLUMEUP)
+            _tap_dir(code)
             play_ubuntu_volume_sound()
         elif value == 2:
-            # follow last pressed direction while either is held
             if vol_active in (ecodes.KEY_F9, ecodes.KEY_F10):
-                tap(ecodes.KEY_VOLUMEDOWN if vol_active == ecodes.KEY_F9 else ecodes.KEY_VOLUMEUP)
+                _tap_dir(vol_active)
         elif value == 0:
+            if code in vol_held:
+                vol_held.remove(code)
             if vol_active == code:
-                # if other volume key is still physically held, continue that direction
-                if other in dev.active_keys():
-                    vol_active = other
-                else:
-                    vol_active = None
+                vol_active = vol_held[-1] if vol_held else None
         return True
     return False
 
@@ -232,6 +233,7 @@ def main():
             meta_phys.clear(); meta_pending.clear(); meta_forwarded.clear()
             meta_used = False
             vol_active = None
+            vol_held.clear()
             for h in holds.values():
                 h.stop_hold()
             devpath = find_keyboard()
