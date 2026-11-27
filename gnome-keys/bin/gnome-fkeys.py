@@ -155,19 +155,17 @@ def handle_fkey(code, value):
         elif value == 0: holds[code].stop_hold()
         return True
     if code == ecodes.KEY_F8:
-        if value in (1,2):
+        if value == 1:
             tap(ecodes.KEY_MUTE)
-            if value == 1: play_ubuntu_volume_sound()
+            play_ubuntu_volume_sound()
         return True
     if code == ecodes.KEY_F9:
-        if value in (1,2):
-            tap(ecodes.KEY_VOLUMEDOWN)
-            play_ubuntu_volume_sound()
+        if value == 1: holds[code].start()
+        elif value == 0: holds[code].stop_hold()
         return True
     if code == ecodes.KEY_F10:
-        if value in (1,2):
-            tap(ecodes.KEY_VOLUMEUP)
-            play_ubuntu_volume_sound()
+        if value == 1: holds[code].start()
+        elif value == 0: holds[code].stop_hold()
         return True
     return False
 
