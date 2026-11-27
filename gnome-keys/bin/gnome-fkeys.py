@@ -175,18 +175,22 @@ def handle_fkey(code, value):
         return True
     if code in (ecodes.KEY_F9, ecodes.KEY_F10):
         global vol_active
+        other = ecodes.KEY_F10 if code == ecodes.KEY_F9 else ecodes.KEY_F9
         if value == 1:
             vol_active = code
             tap(ecodes.KEY_VOLUMEDOWN if code == ecodes.KEY_F9 else ecodes.KEY_VOLUMEUP)
             play_ubuntu_volume_sound()
         elif value == 2:
+            # follow last pressed direction while either is held
             if vol_active in (ecodes.KEY_F9, ecodes.KEY_F10):
                 tap(ecodes.KEY_VOLUMEDOWN if vol_active == ecodes.KEY_F9 else ecodes.KEY_VOLUMEUP)
-            else:
-                tap(ecodes.KEY_VOLUMEDOWN if code == ecodes.KEY_F9 else ecodes.KEY_VOLUMEUP)
         elif value == 0:
             if vol_active == code:
-                vol_active = None
+                # if other volume key is still physically held, continue that direction
+                if other in dev.active_keys():
+                    vol_active = other
+                else:
+                    vol_active = None
         return True
     return False
 
