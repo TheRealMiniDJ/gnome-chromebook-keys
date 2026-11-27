@@ -131,13 +131,9 @@ def handle_fkey(code, value):
     # Alt+F9/F10 fine volume hold via native keys (release Alt virtually)
     if alt and not (meta_phys or meta_pending or meta_forwarded) and code in (ecodes.KEY_F9, ecodes.KEY_F10):
         if value == 1:
-            v = get_volume()
             emit(ecodes.KEY_LEFTALT, 0); emit(ecodes.KEY_RIGHTALT, 0)
             holds[code].start()
-            if code == ecodes.KEY_F10:
-                if v is None or v < 1.0: play_ubuntu_volume_sound()
-            else:
-                if v is None or v > 0.0: play_ubuntu_volume_sound()
+            play_ubuntu_volume_sound()
         elif value == 0:
             holds[code].stop_hold()
             if alt:
@@ -178,17 +174,15 @@ def handle_fkey(code, value):
         return True
     if code == ecodes.KEY_F9:
         if value == 1:
-            v = get_volume()
             tap(ecodes.KEY_VOLUMEDOWN)
-            if v is None or v > 0.0: play_ubuntu_volume_sound()
+            play_ubuntu_volume_sound()
         elif value == 2:
             tap(ecodes.KEY_VOLUMEDOWN)
         return True
     if code == ecodes.KEY_F10:
         if value == 1:
-            v = get_volume()
             tap(ecodes.KEY_VOLUMEUP)
-            if v is None or v < 1.0: play_ubuntu_volume_sound()
+            play_ubuntu_volume_sound()
         elif value == 2:
             tap(ecodes.KEY_VOLUMEUP)
         return True
