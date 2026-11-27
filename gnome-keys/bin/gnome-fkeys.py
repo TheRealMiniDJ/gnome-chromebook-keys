@@ -1,0 +1,240 @@
+#!/usr/bin/env python3
+import os, subprocess, threading, signal, sys, time
+from evdev import InputDevice, UInput, ecodes
+
+def log(*a):
+    pass
+
+DEV = '/dev/input/event3'
+BRIGHT_STEP = '/home/deminidj/.local/bin/gnome-brightness-step'
+
+# Keys we care about
+FKEYS = {ecodes.KEY_F1, ecodes.KEY_F2, ecodes.KEY_F3, ecodes.KEY_F4, ecodes.KEY_F5,
+         ecodes.KEY_F6, ecodes.KEY_F7, ecodes.KEY_F8, ecodes.KEY_F9, ecodes.KEY_F10,
+         ecodes.KEY_F11, ecodes.KEY_F12}
+MODS = {ecodes.KEY_LEFTALT, ecodes.KEY_RIGHTALT, ecodes.KEY_LEFTMETA, ecodes.KEY_RIGHTMETA,
+        ecodes.KEY_LEFTCTRL, ecodes.KEY_RIGHTCTRL, ecodes.KEY_LEFTSHIFT, ecodes.KEY_RIGHTSHIFT}
+
+REPEAT_DELAY = 0.35
+REPEAT_INTERVAL = 0.05
+
+class Hold:
+    def __init__(self, fn):
+        self.fn = fn
+        self.pressed = False
+        self.stop = threading.Event()
+        self.thread = None
+    def start(self):
+        if self.pressed: return
+        self.pressed = True
+        self.stop.clear()
+        self.fn()
+        self.thread = threading.Thread(target=self._loop, daemon=True)
+        self.thread.start()
+    def _loop(self):
+        if self.stop.wait(REPEAT_DELAY): return
+        while not self.stop.is_set():
+            self.fn()
+            if self.stop.wait(REPEAT_INTERVAL): return
+    def stop_hold(self):
+        self.pressed = False
+        self.stop.set()
+
+dev = None
+ui = None
+alt = False
+meta_phys = set()      # physically held meta keys
+meta_pending = set()   # meta keys suppressed, not forwarded to GNOME
+meta_forwarded = set() # meta keys forwarded to GNOME
+meta_used = False      # a Super+F* combo consumed during this hold
+
+def emit(code, value):
+    ui.write(ecodes.EV_KEY, code, value)
+    ui.syn()
+
+def tap(code):
+    emit(code, 1); emit(code, 0)
+
+def combo(*codes):
+    for c in codes: emit(c, 1)
+    for c in reversed(codes): emit(c, 0)
+
+def run_bg(cmd):
+    subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+holds = {
+    ecodes.KEY_F6: Hold(lambda: tap(ecodes.KEY_BRIGHTNESSDOWN)),
+    ecodes.KEY_F7: Hold(lambda: tap(ecodes.KEY_BRIGHTNESSUP)),
+    ecodes.KEY_F9: Hold(lambda: tap(ecodes.KEY_VOLUMEDOWN)),
+    ecodes.KEY_F10: Hold(lambda: tap(ecodes.KEY_VOLUMEUP)),
+}
+
+def cleanup(*_):
+    global dev, ui
+    try:
+        if dev: dev.ungrab()
+    except Exception:
+        pass
+    try:
+        if ui: ui.close()
+    except Exception:
+        pass
+    sys.exit(0)
+
+def handle_fkey(code, value):
+    global alt
+    # Super+F* => real F* without triggering Super tap/overview
+    if (meta_phys or meta_pending or meta_forwarded) and not alt:
+        if value in (1, 2):
+            global meta_used
+            meta_used = True
+            log('super+f', code, 'val', value, 'used', meta_used, 'phys', meta_phys, 'pend', meta_pending, 'fwd', meta_forwarded)
+            tap(code)
+        else:
+            log('super+f release', code, 'phys', meta_phys, 'pend', meta_pending, 'fwd', meta_forwarded)
+        return True
+
+    # Alt+F6/F7 fine brightness, no hold
+    if alt and not (meta_phys or meta_pending or meta_forwarded) and code == ecodes.KEY_F6:
+        if value == 1: run_bg([BRIGHT_STEP, 'down', '1'])
+        return True
+    if alt and not (meta_phys or meta_pending or meta_forwarded) and code == ecodes.KEY_F7:
+        if value == 1: run_bg([BRIGHT_STEP, 'up', '1'])
+        return True
+    # Alt+F9/F10 fine volume hold via native keys (release Alt virtually)
+    if alt and not (meta_phys or meta_pending or meta_forwarded) and code in (ecodes.KEY_F9, ecodes.KEY_F10):
+        if value == 1:
+            # temporarily release alt on uinput so VolumeDown/Up is clean
+            emit(ecodes.KEY_LEFTALT, 0); emit(ecodes.KEY_RIGHTALT, 0)
+            holds[code].start()
+        elif value == 0:
+            holds[code].stop_hold()
+            if alt:
+                emit(ecodes.KEY_LEFTALT, 1)
+        return True
+
+    if alt or meta_phys or meta_pending or meta_forwarded:
+        return False  # forward unknown Alt/Meta+F combos
+
+    # Plain F1-F10 actions
+    if code == ecodes.KEY_F1:
+        if value in (1,2): combo(ecodes.KEY_LEFTALT, ecodes.KEY_LEFT)
+        return True
+    if code == ecodes.KEY_F2:
+        if value in (1,2): combo(ecodes.KEY_LEFTALT, ecodes.KEY_RIGHT)
+        return True
+    if code == ecodes.KEY_F3:
+        if value in (1,2): combo(ecodes.KEY_LEFTCTRL, ecodes.KEY_R)
+        return True
+    if code == ecodes.KEY_F4:
+        if value in (1,2): tap(ecodes.KEY_F4)  # bound in GNOME
+        return True
+    if code == ecodes.KEY_F5:
+        if value in (1,2): tap(ecodes.KEY_F5)  # GNOME screenshot
+        return True
+    if code == ecodes.KEY_F6:
+        if value == 1: holds[code].start()
+        elif value == 0: holds[code].stop_hold()
+        return True
+    if code == ecodes.KEY_F7:
+        if value == 1: holds[code].start()
+        elif value == 0: holds[code].stop_hold()
+        return True
+    if code == ecodes.KEY_F8:
+        if value in (1,2): tap(ecodes.KEY_MUTE)
+        return True
+    if code == ecodes.KEY_F9:
+        if value in (1,2): tap(ecodes.KEY_VOLUMEDOWN)
+        return True
+    if code == ecodes.KEY_F10:
+        if value in (1,2): tap(ecodes.KEY_VOLUMEUP)
+        return True
+    return False
+
+def main():
+    global dev, ui, alt, meta_phys, meta_pending, meta_forwarded, meta_used
+    signal.signal(signal.SIGTERM, cleanup)
+    signal.signal(signal.SIGINT, cleanup)
+    while True:
+        try:
+            alt = False
+            meta_phys.clear(); meta_pending.clear(); meta_forwarded.clear()
+            meta_used = False
+            for h in holds.values():
+                h.stop_hold()
+            dev = InputDevice(DEV)
+            caps = dev.capabilities()
+            keys = set(caps.get(ecodes.EV_KEY, []))
+            for k in [ecodes.KEY_BRIGHTNESSDOWN, ecodes.KEY_BRIGHTNESSUP, ecodes.KEY_VOLUMEDOWN, ecodes.KEY_VOLUMEUP, ecodes.KEY_MUTE,
+                      ecodes.KEY_LEFT, ecodes.KEY_RIGHT, ecodes.KEY_LEFTCTRL, ecodes.KEY_R,
+                      ecodes.KEY_F1,ecodes.KEY_F2,ecodes.KEY_F3,ecodes.KEY_F4,ecodes.KEY_F5,ecodes.KEY_F6,ecodes.KEY_F7,ecodes.KEY_F8,ecodes.KEY_F9,ecodes.KEY_F10,ecodes.KEY_F11,ecodes.KEY_F12]:
+                keys.add(k)
+            ui = UInput({ecodes.EV_KEY: list(keys)}, name='gnome-fkeys-virtual')
+            dev.grab()
+            for ev in dev.read_loop():
+                if ev.type != ecodes.EV_KEY:
+                    ui.write_event(ev); ui.syn(); continue
+                if ev.code in (ecodes.KEY_LEFTALT, ecodes.KEY_RIGHTALT):
+                    alt = ev.value in (1, 2)
+                    ui.write_event(ev); ui.syn(); continue
+                if ev.code in (ecodes.KEY_LEFTMETA, ecodes.KEY_RIGHTMETA):
+                    if ev.value == 1:
+                        meta_phys.add(ev.code)
+                        if ev.code not in meta_forwarded:
+                            meta_pending.add(ev.code)
+                            meta_used = False
+                        log('meta down', ev.code, 'phys', meta_phys, 'pend', meta_pending)
+                    elif ev.value == 2:
+                        pass
+                    elif ev.value == 0:
+                        meta_phys.discard(ev.code)
+                        if ev.code in meta_pending:
+                            meta_pending.discard(ev.code)
+                            log('meta up pending', ev.code, 'used', meta_used, 'phys', meta_phys)
+                            if not meta_used:
+                                tap(ev.code)
+                        elif ev.code in meta_forwarded:
+                            meta_forwarded.discard(ev.code)
+                            log('meta up forwarded', ev.code)
+                            ui.write_event(ev); ui.syn()
+                        else:
+                            log('meta up other', ev.code)
+                            ui.write_event(ev); ui.syn()
+                    continue
+                if ev.code in FKEYS:
+                    if not handle_fkey(ev.code, ev.value):
+                        # Not handled as our remap; flush pending meta only on real press
+                        if meta_pending and ev.value == 1 and ev.code not in MODS:
+                            for mc in list(meta_pending):
+                                emit(mc, 1)
+                                meta_forwarded.add(mc)
+                            meta_pending.clear()
+                        ui.write_event(ev); ui.syn()
+                    continue
+                # For non-F keys, do not flush pending Super for key-repeat noise;
+                # only flush on a real different key press so Super+<key> works.
+                if meta_pending and ev.value == 1 and ev.code not in MODS:
+                    for mc in list(meta_pending):
+                        emit(mc, 1)
+                        meta_forwarded.add(mc)
+                    meta_pending.clear()
+                ui.write_event(ev); ui.syn()
+        except OSError:
+            pass
+        except Exception:
+            pass
+        finally:
+            try:
+                if dev: dev.ungrab()
+            except Exception:
+                pass
+            try:
+                if ui: ui.close()
+            except Exception:
+                pass
+            dev = None
+            ui = None
+        time.sleep(1)
+
+if __name__ == '__main__':
+    main()

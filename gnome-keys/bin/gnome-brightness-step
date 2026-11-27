@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+op="${1:-up}"
+step="${2:-5}"
+key="BrightnessUp"; [ "$op" = "down" ] && key="BrightnessDown"
+
+# Send one key event per invocation, like volume. When GNOME repeats the shortcut
+# while held, this produces continuous adjustment with official OSD.
+# step is accepted for compatibility; for normal keys pass 5 in binding if you want
+# 5 native steps per repeat, but default to 1 for smooth hold behavior.
+for _ in $(seq 1 "$step"); do
+  /home/deminidj/.local/bin/gnome-send-key "$key"
+done

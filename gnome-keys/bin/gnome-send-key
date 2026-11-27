@@ -1,0 +1,57 @@
+#!/bin/bash
+set -euo pipefail
+key="$1"
+export YDOTOOL_SOCKET="${YDOTOOL_SOCKET:-/run/user/1000/.ydotool_socket}"
+ensure_ydotoold() {
+  [ -S "$YDOTOOL_SOCKET" ] && return 0
+  if command -v ydotoold >/dev/null 2>&1; then
+    rm -f "$YDOTOOL_SOCKET"
+    nohup /usr/bin/ydotoold >/tmp/ydotoold.log 2>&1 &
+    for i in $(seq 1 20); do [ -S "$YDOTOOL_SOCKET" ] && return 0; sleep 0.1; done
+  fi
+  return 1
+}
+send_yd() {
+  local seq="$1"
+  ensure_ydotoold || true
+  YDOTOOL_SOCKET="$YDOTOOL_SOCKET" ydotool key $seq
+}
+send_plain_fkey() {
+  # Release Super modifiers so Super+F* yields plain F*.
+  local fcode="$1"
+  send_yd "125:0 126:0 ${fcode}:1 ${fcode}:0"
+}
+
+case "$key" in
+  alt+Left|alt+left)   send_yd "56:1 105:1 105:0 56:0" ;;
+  alt+Right|alt+right) send_yd "56:1 106:1 106:0 56:0" ;;
+  ctrl+r|ctrl+R)       send_yd "29:1 19:1 19:0 29:0" ;;
+  Delete|delete)       send_yd "111:1 111:0" ;;
+  F1)  send_plain_fkey 59 ;;
+  F2)  send_plain_fkey 60 ;;
+  F3)  send_plain_fkey 61 ;;
+  F4)  send_plain_fkey 62 ;;
+  F5)  send_plain_fkey 63 ;;
+  F6)  send_plain_fkey 64 ;;
+  F7)  send_plain_fkey 65 ;;
+  F8)  send_plain_fkey 66 ;;
+  F9)  send_plain_fkey 67 ;;
+  F10) send_plain_fkey 68 ;;
+  F11) send_plain_fkey 87 ;;
+  F12) send_plain_fkey 88 ;;
+  BrightnessDown) send_yd "224:1 224:0" ;;
+  BrightnessUp)   send_yd "225:1 225:0" ;;
+  VolumeDown)     send_yd "114:1 114:0" ;;
+  VolumeUp)       send_yd "115:1 115:0" ;;
+  Mute)           send_yd "113:1 113:0" ;;
+  *)
+    if command -v ydotool >/dev/null 2>&1; then
+      ensure_ydotoold || true
+      YDOTOOL_SOCKET="$YDOTOOL_SOCKET" ydotool key "$key"
+      exit 0
+    fi
+    if command -v wtype >/dev/null 2>&1; then wtype -k "$key"; exit 0; fi
+    echo "Toets doorsturen mislukt: geen werkende key-sender voor $key" >&2
+    exit 1
+    ;;
+esac
