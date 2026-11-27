@@ -66,18 +66,11 @@ def combo(*codes):
 def run_bg(cmd):
     subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-SOUND = '/usr/share/sounds/freedesktop/stereo/audio-volume-change.oga'
-
-def play_volume_sound():
-    # play a short feedback sound like GNOME volume OSD
-    subprocess.Popen(['canberra-gtk-play', '-f', SOUND],
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
 holds = {
     ecodes.KEY_F6: Hold(lambda: tap(ecodes.KEY_BRIGHTNESSDOWN)),
     ecodes.KEY_F7: Hold(lambda: tap(ecodes.KEY_BRIGHTNESSUP)),
-    ecodes.KEY_F9: Hold(lambda: (tap(ecodes.KEY_VOLUMEDOWN), play_volume_sound())),
-    ecodes.KEY_F10: Hold(lambda: (tap(ecodes.KEY_VOLUMEUP), play_volume_sound())),
+    ecodes.KEY_F9: Hold(lambda: tap(ecodes.KEY_VOLUMEDOWN)),
+    ecodes.KEY_F10: Hold(lambda: tap(ecodes.KEY_VOLUMEUP)),
 }
 
 def cleanup(*_):
@@ -152,19 +145,13 @@ def handle_fkey(code, value):
         elif value == 0: holds[code].stop_hold()
         return True
     if code == ecodes.KEY_F8:
-        if value in (1,2):
-            tap(ecodes.KEY_MUTE)
-            if value == 1: play_volume_sound()
+        if value in (1,2): tap(ecodes.KEY_MUTE)
         return True
     if code == ecodes.KEY_F9:
-        if value in (1,2):
-            tap(ecodes.KEY_VOLUMEDOWN)
-            if value == 1: play_volume_sound()
+        if value in (1,2): tap(ecodes.KEY_VOLUMEDOWN)
         return True
     if code == ecodes.KEY_F10:
-        if value in (1,2):
-            tap(ecodes.KEY_VOLUMEUP)
-            if value == 1: play_volume_sound()
+        if value in (1,2): tap(ecodes.KEY_VOLUMEUP)
         return True
     return False
 
