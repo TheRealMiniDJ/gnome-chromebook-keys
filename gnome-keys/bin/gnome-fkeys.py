@@ -2,8 +2,12 @@
 import os, subprocess, threading, signal, sys, time
 from evdev import InputDevice, UInput, ecodes
 
+import traceback
+LOGF='/tmp/opencode/fkeys-debug.log'
 def log(*a):
-    pass
+    try:
+        with open(LOGF,'a') as f: f.write(str(a)+'\n')
+    except: pass
 
 DEV = '/dev/input/event3'
 BRIGHT_STEP = '/home/deminidj/.local/bin/gnome-brightness-step'
@@ -62,11 +66,18 @@ def combo(*codes):
 def run_bg(cmd):
     subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+SOUND = '/usr/share/sounds/freedesktop/stereo/audio-volume-change.oga'
+
+def play_volume_sound():
+    # play a short feedback sound like GNOME volume OSD
+    subprocess.Popen(['canberra-gtk-play', '-f', SOUND],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 holds = {
     ecodes.KEY_F6: Hold(lambda: tap(ecodes.KEY_BRIGHTNESSDOWN)),
     ecodes.KEY_F7: Hold(lambda: tap(ecodes.KEY_BRIGHTNESSUP)),
-    ecodes.KEY_F9: Hold(lambda: tap(ecodes.KEY_VOLUMEDOWN)),
-    ecodes.KEY_F10: Hold(lambda: tap(ecodes.KEY_VOLUMEUP)),
+    ecodes.KEY_F9: Hold(lambda: (tap(ecodes.KEY_VOLUMEDOWN), play_volume_sound())),
+    ecodes.KEY_F10: Hold(lambda: (tap(ecodes.KEY_VOLUMEUP), play_volume_sound())),
 }
 
 def cleanup(*_):
@@ -141,13 +152,19 @@ def handle_fkey(code, value):
         elif value == 0: holds[code].stop_hold()
         return True
     if code == ecodes.KEY_F8:
-        if value in (1,2): tap(ecodes.KEY_MUTE)
+        if value in (1,2):
+            tap(ecodes.KEY_MUTE)
+            if value == 1: play_volume_sound()
         return True
     if code == ecodes.KEY_F9:
-        if value in (1,2): tap(ecodes.KEY_VOLUMEDOWN)
+        if value in (1,2):
+            tap(ecodes.KEY_VOLUMEDOWN)
+            if value == 1: play_volume_sound()
         return True
     if code == ecodes.KEY_F10:
-        if value in (1,2): tap(ecodes.KEY_VOLUMEUP)
+        if value in (1,2):
+            tap(ecodes.KEY_VOLUMEUP)
+            if value == 1: play_volume_sound()
         return True
     return False
 
@@ -172,6 +189,8 @@ def main():
             ui = UInput({ecodes.EV_KEY: list(keys)}, name='gnome-fkeys-virtual')
             dev.grab()
             for ev in dev.read_loop():
+                if ev.type == ecodes.EV_KEY and ev.code in (ecodes.KEY_F1,ecodes.KEY_F2,ecodes.KEY_F3,ecodes.KEY_F6,ecodes.KEY_F7):
+                    log('ev', ev.code, ev.value, 'alt', alt)
                 if ev.type != ecodes.EV_KEY:
                     ui.write_event(ev); ui.syn(); continue
                 if ev.code in (ecodes.KEY_LEFTALT, ecodes.KEY_RIGHTALT):
