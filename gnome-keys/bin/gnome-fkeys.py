@@ -62,7 +62,15 @@ def run_bg(cmd):
     subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+_last_vol_sound = 0.0
+_VOL_SOUND_MIN_INTERVAL = 0.08  # throttle to avoid lag/process pileup
+
 def play_ubuntu_volume_sound():
+    global _last_vol_sound
+    now = time.monotonic()
+    if now - _last_vol_sound < _VOL_SOUND_MIN_INTERVAL:
+        return
+    _last_vol_sound = now
     subprocess.Popen(['canberra-gtk-play', '-i', 'audio-volume-change'],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
