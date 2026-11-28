@@ -50,8 +50,6 @@ meta_used = False      # a Super+F* combo consumed during this hold
 vol_active = None      # KEY_F9 or KEY_F10 while held
 vol_held = []          # ordered physically held volume keys
 vol_hold = None
-_fkey_restore_timer = None
-_fkey_restore_conflicts = []
 
 def emit(code, value):
     ui.write(ecodes.EV_KEY, code, value)
@@ -95,7 +93,7 @@ holds = {
 }
 
 def vol_tap(code):
-    tap(ecodes.KEY_VOLUMEDOWN if code == ecodes.KEY_F9 else ecodes.KEY_VOLUMEUP)
+    tap(ecodes.KEY_F16 if code == ecodes.KEY_F9 else ecodes.KEY_F17)
 
 def vol_ensure_hold():
     global vol_hold
@@ -144,50 +142,7 @@ def handle_fkey(code, value):
             meta_used = True
             # Temporarily clear conflicting GNOME bindings so real F-key reaches app
             conflicts = []
-            if code == ecodes.KEY_F4:
-                conflicts.append(('org.gnome.desktop.wm.keybindings','toggle-fullscreen','[\"F4\"]'))
-            elif code == ecodes.KEY_F5:
-                conflicts.append(('org.gnome.shell.keybindings','show-screenshot-ui','[\"F5\"]'))
-            elif code == ecodes.KEY_F8:
-                conflicts.append(('org.gnome.settings-daemon.plugins.media-keys','volume-mute','[\"F8\"]'))
-            elif code == ecodes.KEY_F9:
-                conflicts.append(('org.gnome.settings-daemon.plugins.media-keys','volume-down','[\"F9\"]'))
-            elif code == ecodes.KEY_F10:
-                conflicts.append(('org.gnome.settings-daemon.plugins.media-keys','volume-up','[\"F10\"]'))
-            if conflicts:
-                global _fkey_restore_timer, _fkey_restore_conflicts
-                # cancel pending restore and merge conflicts
-                if _fkey_restore_timer is not None:
-                    _fkey_restore_timer.cancel()
-                # keep newest value for each (schema,key)
-                merged = { (s,k):v for s,k,v in _fkey_restore_conflicts }
-                for s,k,v in conflicts:
-                    merged[(s,k)] = v
-                _fkey_restore_conflicts = [(s,k,v) for (s,k),v in merged.items()]
-
-                def _send_and_schedule_restore():
-                    global _fkey_restore_timer, _fkey_restore_conflicts
-                    for schema,key,_ in conflicts:
-                        subprocess.run(['gsettings','set',schema,key,'[]'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                    time.sleep(0.15)
-                    try:
-                        ui.write(ecodes.EV_KEY, code, 1); ui.syn()
-                        time.sleep(0.03)
-                        ui.write(ecodes.EV_KEY, code, 0); ui.syn()
-                    except Exception:
-                        pass
-                    def _restore():
-                        global _fkey_restore_timer, _fkey_restore_conflicts
-                        for schema,key,val in _fkey_restore_conflicts:
-                            subprocess.run(['gsettings','set',schema,key,val], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                        _fkey_restore_conflicts = []
-                        _fkey_restore_timer = None
-                    _fkey_restore_timer = threading.Timer(1.5, _restore)
-                    _fkey_restore_timer.daemon = True
-                    _fkey_restore_timer.start()
-                threading.Thread(target=_send_and_schedule_restore, daemon=True).start()
-            else:
-                tap(code)
+            tap(code)
         return True
 
     # Alt+F6/F7 fine brightness, no hold
@@ -222,10 +177,10 @@ def handle_fkey(code, value):
         if value in (1,2): combo(ecodes.KEY_LEFTCTRL, ecodes.KEY_R)
         return True
     if code == ecodes.KEY_F4:
-        if value in (1,2): tap(ecodes.KEY_F4)  # bound in GNOME
+        if value in (1,2): tap(ecodes.KEY_F13)  # GNOME fullscreen bound to F13
         return True
     if code == ecodes.KEY_F5:
-        if value in (1,2): tap(ecodes.KEY_F5)  # GNOME screenshot
+        if value in (1,2): tap(ecodes.KEY_F14)  # GNOME screenshot bound to F14
         return True
     if code == ecodes.KEY_F6:
         if value == 1: holds[code].start()
@@ -237,7 +192,7 @@ def handle_fkey(code, value):
         return True
     if code == ecodes.KEY_F8:
         if value == 1:
-            tap(ecodes.KEY_MUTE)
+            tap(ecodes.KEY_F15)  # GNOME mute bound to F15
             play_ubuntu_volume_sound()
         return True
     if code in (ecodes.KEY_F9, ecodes.KEY_F10):
@@ -301,7 +256,8 @@ def main():
             keys = set(caps.get(ecodes.EV_KEY, []))
             for k in [ecodes.KEY_BRIGHTNESSDOWN, ecodes.KEY_BRIGHTNESSUP, ecodes.KEY_VOLUMEDOWN, ecodes.KEY_VOLUMEUP, ecodes.KEY_MUTE,
                       ecodes.KEY_LEFT, ecodes.KEY_RIGHT, ecodes.KEY_LEFTCTRL, ecodes.KEY_R,
-                      ecodes.KEY_F1,ecodes.KEY_F2,ecodes.KEY_F3,ecodes.KEY_F4,ecodes.KEY_F5,ecodes.KEY_F6,ecodes.KEY_F7,ecodes.KEY_F8,ecodes.KEY_F9,ecodes.KEY_F10,ecodes.KEY_F11,ecodes.KEY_F12]:
+                      ecodes.KEY_F1,ecodes.KEY_F2,ecodes.KEY_F3,ecodes.KEY_F4,ecodes.KEY_F5,ecodes.KEY_F6,ecodes.KEY_F7,ecodes.KEY_F8,ecodes.KEY_F9,ecodes.KEY_F10,ecodes.KEY_F11,ecodes.KEY_F12,
+                      ecodes.KEY_F13,ecodes.KEY_F14,ecodes.KEY_F15,ecodes.KEY_F16,ecodes.KEY_F17]:
                 keys.add(k)
             ui = UInput({ecodes.EV_KEY: list(keys)}, name='gnome-fkeys-virtual')
             dev.grab()
