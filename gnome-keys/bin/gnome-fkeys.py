@@ -167,8 +167,6 @@ def handle_fkey(code, value):
 
                 def _send_and_schedule_restore():
                     global _fkey_restore_timer, _fkey_restore_conflicts
-                    for schema,key,_ in list(merged.keys()):
-                        pass
                     for schema,key,_ in conflicts:
                         subprocess.run(['gsettings','set',schema,key,'[]'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     time.sleep(0.15)
