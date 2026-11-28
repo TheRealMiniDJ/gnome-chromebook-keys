@@ -50,6 +50,8 @@ meta_used = False      # a Super+F* combo consumed during this hold
 vol_active = None      # KEY_F9 or KEY_F10 while held
 vol_held = []          # ordered physically held volume keys
 vol_hold = None
+_fkey_restore_timer = None
+_fkey_restore_conflicts = []
 
 def emit(code, value):
     ui.write(ecodes.EV_KEY, code, value)
@@ -152,21 +154,40 @@ def handle_fkey(code, value):
                 conflicts.append(('org.gnome.settings-daemon.plugins.media-keys','volume-down','[\"F9\"]'))
             elif code == ecodes.KEY_F10:
                 conflicts.append(('org.gnome.settings-daemon.plugins.media-keys','volume-up','[\"F10\"]'))
-            def _send_conflicted():
-                for schema,key,_ in conflicts:
-                    subprocess.run(['gsettings','set',schema,key,'[]'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                time.sleep(0.15)
-                try:
-                    ui.write(ecodes.EV_KEY, code, 1); ui.syn()
-                    time.sleep(0.03)
-                    ui.write(ecodes.EV_KEY, code, 0); ui.syn()
-                except Exception:
-                    pass
-                time.sleep(0.4)
-                for schema,key,val in conflicts:
-                    subprocess.run(['gsettings','set',schema,key,val], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             if conflicts:
-                threading.Thread(target=_send_conflicted, daemon=True).start()
+                global _fkey_restore_timer, _fkey_restore_conflicts
+                # cancel pending restore and merge conflicts
+                if _fkey_restore_timer is not None:
+                    _fkey_restore_timer.cancel()
+                # keep newest value for each (schema,key)
+                merged = { (s,k):v for s,k,v in _fkey_restore_conflicts }
+                for s,k,v in conflicts:
+                    merged[(s,k)] = v
+                _fkey_restore_conflicts = [(s,k,v) for (s,k),v in merged.items()]
+
+                def _send_and_schedule_restore():
+                    global _fkey_restore_timer, _fkey_restore_conflicts
+                    for schema,key,_ in list(merged.keys()):
+                        pass
+                    for schema,key,_ in conflicts:
+                        subprocess.run(['gsettings','set',schema,key,'[]'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    time.sleep(0.15)
+                    try:
+                        ui.write(ecodes.EV_KEY, code, 1); ui.syn()
+                        time.sleep(0.03)
+                        ui.write(ecodes.EV_KEY, code, 0); ui.syn()
+                    except Exception:
+                        pass
+                    def _restore():
+                        global _fkey_restore_timer, _fkey_restore_conflicts
+                        for schema,key,val in _fkey_restore_conflicts:
+                            subprocess.run(['gsettings','set',schema,key,val], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                        _fkey_restore_conflicts = []
+                        _fkey_restore_timer = None
+                    _fkey_restore_timer = threading.Timer(1.5, _restore)
+                    _fkey_restore_timer.daemon = True
+                    _fkey_restore_timer.start()
+                threading.Thread(target=_send_and_schedule_restore, daemon=True).start()
             else:
                 tap(code)
         return True
