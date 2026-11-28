@@ -137,13 +137,26 @@ def handle_fkey(code, value):
     global alt
     # Super+F* => real F* without triggering Super tap/overview
     if (meta_phys or meta_pending or meta_forwarded) and not alt:
+        global meta_used
         if value in (1, 2):
-            global meta_used
             meta_used = True
-            log('super+f', code, 'val', value, 'used', meta_used, 'phys', meta_phys, 'pend', meta_pending, 'fwd', meta_forwarded)
+            # Temporarily clear conflicting GNOME bindings so real F-key reaches app
+            conflicts = []
+            if code == ecodes.KEY_F4:
+                conflicts.append(('org.gnome.desktop.wm.keybindings','toggle-fullscreen','[\"F4\"]'))
+            elif code == ecodes.KEY_F5:
+                conflicts.append(('org.gnome.shell.keybindings','show-screenshot-ui','[\"F5\"]'))
+            elif code == ecodes.KEY_F8:
+                conflicts.append(('org.gnome.settings-daemon.plugins.media-keys','volume-mute','[\"F8\"]'))
+            elif code == ecodes.KEY_F9:
+                conflicts.append(('org.gnome.settings-daemon.plugins.media-keys','volume-down','[\"F9\"]'))
+            elif code == ecodes.KEY_F10:
+                conflicts.append(('org.gnome.settings-daemon.plugins.media-keys','volume-up','[\"F10\"]'))
+            for schema,key,_ in conflicts:
+                subprocess.run(['gsettings','set',schema,key,'[]'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             tap(code)
-        else:
-            log('super+f release', code, 'phys', meta_phys, 'pend', meta_pending, 'fwd', meta_forwarded)
+            for schema,key,val in conflicts:
+                subprocess.run(['gsettings','set',schema,key,val], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return True
 
     # Alt+F6/F7 fine brightness, no hold
