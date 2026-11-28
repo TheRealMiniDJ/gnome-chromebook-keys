@@ -141,30 +141,7 @@ def handle_fkey(code, value):
         if value in (1, 2):
             meta_used = True
             # Temporarily clear conflicting GNOME bindings so real F-key reaches app
-            conflicts = []
-            if code == ecodes.KEY_F4:
-                conflicts.append(('org.gnome.desktop.wm.keybindings','toggle-fullscreen',"['F4']"))
-            elif code == ecodes.KEY_F5:
-                conflicts.append(('org.gnome.shell.keybindings','show-screenshot-ui',"['F5']"))
-            elif code == ecodes.KEY_F8:
-                conflicts.append(('org.gnome.settings-daemon.plugins.media-keys','volume-mute',"['F8']"))
-            elif code == ecodes.KEY_F9:
-                conflicts.append(('org.gnome.settings-daemon.plugins.media-keys','volume-down',"['F9']"))
-            elif code == ecodes.KEY_F10:
-                conflicts.append(('org.gnome.settings-daemon.plugins.media-keys','volume-up',"['F10']"))
-
-            if conflicts:
-                for schema,key,_ in conflicts:
-                    subprocess.run(['gsettings','set',schema,key,'[]'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                time.sleep(0.08)
-                tap(code)
-                def _restore():
-                    time.sleep(0.35)
-                    for schema,key,val in conflicts:
-                        subprocess.run(['gsettings','set',schema,key,val], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                threading.Thread(target=_restore, daemon=True).start()
-            else:
-                tap(code)
+            tap(code)
         return True
 
     # Alt+F6/F7 fine brightness, no hold
@@ -199,10 +176,11 @@ def handle_fkey(code, value):
         if value in (1,2): combo(ecodes.KEY_LEFTCTRL, ecodes.KEY_R)
         return True
     if code == ecodes.KEY_F4:
-        if value in (1,2): tap(ecodes.KEY_F4)
+        if value == 1:
+            run_bg(['gdbus','call','--session','--dest','org.gnome.Shell','--object-path','/org/gnome/Shell','--method','org.gnome.Shell.Eval',"global.display.focus_window?.toggle_fullscreen()"])
         return True
     if code == ecodes.KEY_F5:
-        if value in (1,2): tap(ecodes.KEY_F5)
+        if value in (1,2): tap(ecodes.KEY_SYSRQ)  # Print; GNOME screenshot UI bound to Print
         return True
     if code == ecodes.KEY_F6:
         if value == 1: holds[code].start()
@@ -279,7 +257,8 @@ def main():
             for k in [ecodes.KEY_BRIGHTNESSDOWN, ecodes.KEY_BRIGHTNESSUP, ecodes.KEY_VOLUMEDOWN, ecodes.KEY_VOLUMEUP, ecodes.KEY_MUTE,
                       ecodes.KEY_LEFT, ecodes.KEY_RIGHT, ecodes.KEY_LEFTCTRL, ecodes.KEY_R,
                       ecodes.KEY_F1,ecodes.KEY_F2,ecodes.KEY_F3,ecodes.KEY_F4,ecodes.KEY_F5,ecodes.KEY_F6,ecodes.KEY_F7,ecodes.KEY_F8,ecodes.KEY_F9,ecodes.KEY_F10,ecodes.KEY_F11,ecodes.KEY_F12,
-                      ecodes.KEY_F13,ecodes.KEY_F14,ecodes.KEY_F15,ecodes.KEY_F16,ecodes.KEY_F17]:
+                      ecodes.KEY_F13,ecodes.KEY_F14,ecodes.KEY_F15,ecodes.KEY_F16,ecodes.KEY_F17,
+                      ecodes.KEY_SYSRQ]:
                 keys.add(k)
             ui = UInput({ecodes.EV_KEY: list(keys)}, name='gnome-fkeys-virtual')
             dev.grab()
