@@ -70,7 +70,7 @@ gsettings set org.gnome.desktop.wm.keybindings cycle-group-backward "@as []"
 gsettings set org.gnome.desktop.wm.keybindings begin-move "@as []"
 gsettings set org.gnome.desktop.wm.keybindings toggle-maximized "@as []"
 
-gsettings set org.gnome.desktop.wm.keybindings toggle-fullscreen "[]"
+gsettings set org.gnome.desktop.wm.keybindings toggle-fullscreen "['Scroll_Lock']"
 gsettings set org.gnome.shell.keybindings show-screenshot-ui "['Print']"
 gsettings set org.gnome.settings-daemon.plugins.media-keys volume-mute "[]"
 gsettings set org.gnome.settings-daemon.plugins.media-keys volume-down "[]"

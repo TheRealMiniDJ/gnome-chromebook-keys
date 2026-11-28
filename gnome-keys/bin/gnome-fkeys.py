@@ -177,7 +177,7 @@ def handle_fkey(code, value):
         return True
     if code == ecodes.KEY_F4:
         if value == 1:
-            run_bg(['gdbus','call','--session','--dest','org.gnome.Shell','--object-path','/org/gnome/Shell','--method','org.gnome.Shell.Eval',"global.display.focus_window?.toggle_fullscreen()"])
+            tap(ecodes.KEY_SCROLLLOCK)  # GNOME fullscreen bound to ScrollLock
         return True
     if code == ecodes.KEY_F5:
         if value in (1,2): tap(ecodes.KEY_SYSRQ)  # Print; GNOME screenshot UI bound to Print
