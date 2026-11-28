@@ -138,6 +138,10 @@ def handle_fkey(code, value):
     # Super+F* => real F* without triggering Super tap/overview
     if (meta_phys or meta_pending or meta_forwarded) and not alt:
         global meta_used
+        try:
+            with open('/tmp/fkey-debug.log','a') as f:
+                f.write(f'superf code={code} val={value} meta_phys={meta_phys} pending={meta_pending} fwd={meta_forwarded} alt={alt}\n')
+        except Exception: pass
         if value in (1, 2):
             meta_used = True
             # Temporarily clear conflicting GNOME bindings so real F-key reaches app
@@ -155,8 +159,12 @@ def handle_fkey(code, value):
             for schema,key,_ in conflicts:
                 subprocess.run(['gsettings','set',schema,key,'[]'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             tap(code)
-            for schema,key,val in conflicts:
-                subprocess.run(['gsettings','set',schema,key,val], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            def _restore():
+                time.sleep(0.25)
+                for schema,key,val in conflicts:
+                    subprocess.run(['gsettings','set',schema,key,val], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if conflicts:
+                threading.Thread(target=_restore, daemon=True).start()
         return True
 
     # Alt+F6/F7 fine brightness, no hold
