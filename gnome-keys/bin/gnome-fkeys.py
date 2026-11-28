@@ -138,10 +138,6 @@ def handle_fkey(code, value):
     # Super+F* => real F* without triggering Super tap/overview
     if (meta_phys or meta_pending or meta_forwarded) and not alt:
         global meta_used
-        try:
-            with open('/tmp/fkey-debug.log','a') as f:
-                f.write(f'superf code={code} val={value} meta_phys={meta_phys} pending={meta_pending} fwd={meta_forwarded} alt={alt}\n')
-        except Exception: pass
         if value in (1, 2):
             meta_used = True
             # Temporarily clear conflicting GNOME bindings so real F-key reaches app
@@ -156,15 +152,23 @@ def handle_fkey(code, value):
                 conflicts.append(('org.gnome.settings-daemon.plugins.media-keys','volume-down','[\"F9\"]'))
             elif code == ecodes.KEY_F10:
                 conflicts.append(('org.gnome.settings-daemon.plugins.media-keys','volume-up','[\"F10\"]'))
-            for schema,key,_ in conflicts:
-                subprocess.run(['gsettings','set',schema,key,'[]'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            tap(code)
-            def _restore():
-                time.sleep(0.25)
+            def _send_conflicted():
+                for schema,key,_ in conflicts:
+                    subprocess.run(['gsettings','set',schema,key,'[]'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                time.sleep(0.15)
+                try:
+                    ui.write(ecodes.EV_KEY, code, 1); ui.syn()
+                    time.sleep(0.03)
+                    ui.write(ecodes.EV_KEY, code, 0); ui.syn()
+                except Exception:
+                    pass
+                time.sleep(0.4)
                 for schema,key,val in conflicts:
                     subprocess.run(['gsettings','set',schema,key,val], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             if conflicts:
-                threading.Thread(target=_restore, daemon=True).start()
+                threading.Thread(target=_send_conflicted, daemon=True).start()
+            else:
+                tap(code)
         return True
 
     # Alt+F6/F7 fine brightness, no hold
