@@ -1,0 +1,17 @@
+[Desktop Entry]
+Name=Emote
+Name[nl]=Emote
+Type=Application
+GenericName=Emoji-kiezer
+GenericName[nl]=Emoji-kiezer
+Comment=Moderne pop-up emoji-kiezer
+Comment[nl]=Moderne pop-up emoji-kiezer
+Exec=/usr/bin/flatpak run --branch=stable --arch=x86_64 --command=emote com.tomjwatson.Emote
+Categories=Utility;GTK;
+Keywords=emoji;smiley;emoticon;pictogram;
+Icon=com.tomjwatson.Emote
+Terminal=false
+StartupNotify=false
+X-Flatpak=com.tomjwatson.Emote
+
+NoDisplay=true

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Emote
+X-XDP-Autostart=com.tomjwatson.Emote
+Exec=flatpak run --command=emote com.tomjwatson.Emote
+X-Flatpak=com.tomjwatson.Emote
