@@ -490,9 +490,9 @@ Belangrijk:
 
 6.3 Boot de initramfs-shell
 
-1. Herstart.
-2. Kies in GRUB:
+1. Herstart. De volgende boot staat al klaar als:
      Ubuntu (initramfs shell - Omarchy prep)
+   Laat GRUB automatisch kiezen, of kies hem zelf in het menu.
    Zie je het menu niet? Houd Esc of Shift ingedrukt tijdens het booten.
 3. Je komt in een dracut-shell met een prompt als:
      pre-mount ...
@@ -516,7 +516,7 @@ Wat het script doet:
 - Verkleint het ext4-bestandssysteem en daarna de p2-partitie.
   Het script probeert 23, 25, 27, 29, 31, 33 en 35 GiB; de eerste die past
   wordt gebruikt.
-- Maakt p3 van 8 GiB aan het einde van de schijf.
+- Maakt p3 van 8 GiB aan het einde van de schijf (of hergebruikt hem).
 - Formatteert p3 als ext4 met label OMARCHY_STAGE en UUID
   0f0f0f0f-1111-2222-3333-444444444444.
 - Kopieert de ISO, de backup, de inhoudslijst en de repo naar p3.
@@ -535,7 +535,9 @@ Belangrijk:
 - Daarom moet p2 groot genoeg blijven voor de ISO tot de kopie klaar is.
 - Onderbreek het script niet tijdens het verkleinen of kopiëren.
 - Als het verkleinen mislukt, blijft p2 bestaan en blijft Ubuntu bootbaar.
-- Als p3 al bestaat, slaat het script de creatie over en gaat het verder.
+- Als p3 al bestaat, hergebruikt en herformateert het script hem. De bron op
+  p2 wordt eerst gecontroleerd, dus een eerdere mislukte poging is veilig
+  opnieuw te draaien.
 
 6.4 Boot de Omarchy-ISO vanaf p3
 
