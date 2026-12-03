@@ -230,17 +230,18 @@ if [ ! -b "$STAGE" ]; then
     tries=$((tries + 1))
   done
   [ -b "$STAGE" ] || die "$STAGE did not appear"
-
-  log "Formatting the staging partition"
-  # These features are deliberately conservative so the GRUB on the old ESP
-  # can read this filesystem. 64bit/metadata_csum_seed/orphan_file are not
-  # needed for an 8 GiB ISO carrier.
-  run mke2fs -t ext4 -F -L "$STAGE_LABEL" -U "$STAGE_UUID" \
-    -O ^64bit,^metadata_csum_seed,^orphan_file "$STAGE" ||
-    die "could not format $STAGE"
 else
-  log "Staging partition p3 already exists"
+  log "Staging partition p3 already exists; it will be reformatted"
+  umount "$STAGE" 2>/dev/null || true
 fi
+
+log "Formatting the staging partition"
+# These features are deliberately conservative so the GRUB on the old ESP
+# can read this filesystem. 64bit/metadata_csum_seed/orphan_file are not
+# needed for an 8 GiB ISO carrier.
+run mke2fs -t ext4 -F -L "$STAGE_LABEL" -U "$STAGE_UUID" \
+  -O ^64bit,^metadata_csum_seed,^orphan_file "$STAGE" ||
+  die "could not format $STAGE"
 
 # ---------------------------------------------------------------------------
 # 4. Copy the ISO, the backup, the listing and the repo to p3.
@@ -277,6 +278,14 @@ echo "==> before"
 lsblk -o NAME,SIZE,FSTYPE,LABEL,PARTTYPENAME "$DISK" || true
 if findmnt -no SOURCE "${DISK}p2" >/dev/null 2>&1; then
   echo "ERROR: ${DISK}p2 is mounted; refusing to delete it" >&2
+  exit 1
+fi
+if [ "$(blkid -s UUID -o value "${DISK}p2" 2>/dev/null)" != "8cfaa609-691f-4393-a171-716b4e3ba119" ]; then
+  echo "ERROR: ${DISK}p2 does not have the old Ubuntu UUID; refusing to delete it" >&2
+  exit 1
+fi
+if [ "$(blkid -s LABEL -o value "${DISK}p3" 2>/dev/null)" != "OMARCHY_STAGE" ]; then
+  echo "ERROR: ${DISK}p3 is not the OMARCHY_STAGE partition; refusing to delete anything" >&2
   exit 1
 fi
 parted -s "$DISK" rm 2
