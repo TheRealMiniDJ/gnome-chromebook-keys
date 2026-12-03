@@ -14,7 +14,7 @@ gedaan en wat er nog moet gebeuren. Het bevat:
   3. De AC-unplug freeze workaround (GOOG0003:00).
   4. De overige desktopinstellingen, thema's, wallpapers en Emote.
   5. Wat er in de backup zit en hoe je hem terugzet.
-  6. Stap voor stap Omarchy installeren zonder USB-stick.
+  6. Wat er moet gebeuren om Omarchy zonder USB-stick te installeren.
   7. Na de installatie: backup terugzetten en de Chromebook-fixes toepassen.
   8. Hoe je dit op een tweede laptop doet.
   9. Waarschuwingen, checks en herstel.
@@ -97,22 +97,30 @@ omgebouwd met een evdev/uinput-remapper:
 - Super+F1..F12 blijft echte F1..F12 geven.
 - De remapper gebruikt onder andere ydotool, brightnessctl en python3-evdev.
 
-2.1 Gewone F-toetsen (zonder Super)
+2.1 Elke F-toets: zonder Super en met Super
 
-  F1    = Alt+Left        (terug)
-  F2    = Alt+Right       (verder)
-  F3    = Ctrl+R          (vernieuwen)
-  F4    = fullscreen      (via ScrollLock)
-  F5    = screenshot-UI   (via Print)
-  F6    = helderheid omlaag, vasthouden voor herhalen
-  F7    = helderheid omhoog, vasthouden voor herhalen
-  F8    = mute
-  F9    = volume omlaag, vasthouden voor herhalen
-  F10   = volume omhoog, vasthouden voor herhalen
+Zonder Super doet de toets de Chromebook-actie. Met Super erbij is het de
+gewone F-toets. Dus F7 doet helderheid omhoog, en Super+F7 is echte F7.
 
-2.2 Met Super
+  Toets   Zonder Super                    Met Super
+  F1      terug (Alt+Left)                echte F1
+  F2      verder (Alt+Right)              echte F2
+  F3      vernieuwen (Ctrl+R)             echte F3
+  F4      fullscreen                      echte F4
+  F5      screenshot                      echte F5
+  F6      helderheid omlaag (vasthouden)  echte F6
+  F7      helderheid omhoog (vasthouden)  echte F7
+  F8      mute                            echte F8
+  F9      volume omlaag (vasthouden)      echte F9
+  F10     volume omhoog (vasthouden)      echte F10
+  F11     echte F11                       echte F11
+  F12     echte F12                       echte F12
 
-  Super+F1..F12 = echte F1..F12 (geen GNOME-actie)
+F11 en F12 hebben geen speciale Chromebook-actie; die zijn altijd normaal.
+
+2.2 Met Super: overige sneltoetsen
+
+  Super+F1..F12 = echte F1..F12 (staat ook in 2.1)
   Super+B       = Browser (Firefox)
   Super+F       = Bestanden (Nautilus)
   Super+T       = Terminal (Ptyxis op Ubuntu)
@@ -446,198 +454,181 @@ Dit is de gevaarlijkste sectie. Lees hem helemaal voordat je begint.
 De huidige Ubuntu-root blijft bestaan tot je zelf `delete-old-ubuntu.sh`
 draait. Daarna is de oude Ubuntu-installatie weg.
 
-6.1 Wat je nodig hebt
+6.1 De opdracht in één oogopslag
 
+Wat er moet gebeuren:
+1. De oude Ubuntu-root verkleinen en een staging-partitie maken.
+2. De Omarchy-ISO vanaf die staging-partitie starten.
+3. De oude Ubuntu-root verwijderen.
+4. Omarchy installeren in de vrije ruimte.
+5. De backup terugzetten en de Chromebook-fixes toepassen.
+6. De staging-partitie opruimen en de Omarchy-root vergroten.
+
+Wat al geregeld is:
+- De ISO en de backup zijn gecontroleerd.
+- De GRUB-ingang voor de voorbereidingsshell bestaat.
+- De scripts staan in de repo en op de staging-partitie.
+- Er is geen USB-stick nodig.
+
+Wat jij moet doen:
+- De stappen hieronder in volgorde uitvoeren.
+- Bij elk controlemoment stoppen als iets niet klopt.
+- Nooit een partitie verwijderen die op / of /boot/efi staat.
+
+6.2 Nodig en gecontroleerd
+
+Nodig:
 - Deze Chromebook met Ubuntu.
-- De Omarchy 4.5.0 ISO:
-    /home/deminidj/Downloads/omarchy-4.5.0-x86.iso
-- De backup:
-    /home/deminidj/omarchy-backup-20261202-v2.tar.zst
-- De repo:
-    /home/deminidj/Documenten/Standaardproject
 - Stroomadapter aangesloten.
-- Geen USB-stick nodig.
+- De ISO, de backup en de repo op hun vaste paden.
 
-ISO controleren:
-  echo '5d6288bc57f96f6231719830457582c846a2291985201c36a9a7d1216978b00f  /home/deminidj/Downloads/omarchy-4.5.0-x86.iso' | sha256sum -c -
+De ISO en backup zijn al gecontroleerd. Op een andere laptop controleer je
+ze opnieuw met de checksums uit sectie 10. Klopt een checksum niet, dan
+stop je en herstel je eerst de bron.
 
-Backup controleren:
-  echo '78346c96dd87b186dc5feb87786ba7d6208ca66020b02d04fb85553d4b9bd6d6  /home/deminidj/omarchy-backup-20261202-v2.tar.zst' | sha256sum -c -
+De GRUB-ingang "Ubuntu (initramfs shell - Omarchy prep)" is op deze laptop
+al toegevoegd. Op een andere laptop laat je dat eenmalig regelen met
+`omarchy/setup-omarchy-grub.sh`. Dat script verandert geen partities. Komt er
+vóór de migratie nog een kernelupdate, draai het dan opnieuw.
 
-6.2 GRUB-ingang voor de initramfs-shell
+6.3 De voorbereiding laten lopen
 
-Deze is al toegevoegd op deze laptop. Op een andere laptop voer je uit:
-  cd ~/Documenten/Standaardproject
-  sudo ./omarchy/setup-omarchy-grub.sh
+Wat er moet gebeuren:
+- De laptop start eenmalig in de voorbereidingsshell.
+- Een script verkleint de oude Ubuntu-root en maakt de staging-partitie met
+  de ISO, de backup en de repo.
+- Daarna kan de laptop de ISO vanaf p3 starten.
 
-Wat het doet:
-- Voegt "Ubuntu (initramfs shell - Omarchy prep)" toe aan GRUB.
-- Zet GRUB_TIMEOUT_STYLE=menu en GRUB_TIMEOUT=15.
-- Draait update-grub.
-- Verandert GEEN partitie.
+Wat jij doet:
+1. Herstart. GRUB staat al op "Ubuntu (initramfs shell - Omarchy prep)".
+   Zie je het menu niet, houd Esc of Shift ingedrukt.
+2. Wacht op de shell-prompt `pre-mount ...`.
+3. Laat het voorbereidingsscript lopen en bevestig met YES.
+4. Wacht tot "Done". Onderbreek niets tijdens het verkleinen of kopiëren.
 
-De gebruikte kernel-parameters:
-  root=UUID=8cfaa609-691f-4393-a171-716b4e3ba119 ro quiet splash rd.break=pre-mount
+Regelen:
+  mkdir -p /mnt
+  mount -o ro /dev/mmcblk0p2 /mnt
+  cp /mnt/home/deminidj/Documenten/Standaardproject/omarchy/offline-shrink.sh /tmp/
+  umount /mnt
+  sh /tmp/offline-shrink.sh
 
-Als er vóór de migratie een kernelupdate komt, draai je het script opnieuw.
-Het pakt dan automatisch de nieuwe kernel en initrd.
+Het script regelt:
+- controle van ISO en backup vóór er iets verandert;
+- verkleinen van de oude root en maken van p3 (8 GiB);
+- kopiëren en controleren van ISO, backup en repo op p3;
+- een GRUB-menu op p3, met p2 als terugvaloptie;
+- p1 en p2 blijven staan.
 
-Belangrijk:
-- Ubuntu gebruikt hier dracut, geen initramfs-tools.
-- Daarom is het juiste commando `rd.break=pre-mount`.
-- `break=premount` werkt hier NIET.
-- De shell komt vóór het mounten van de oude root.
+Klaar wanneer:
+- "Done" verschijnt;
+- p3 bestaat en bevat de ISO, de backup en de repo.
 
-6.3 Boot de initramfs-shell
+Stopt het script? Lees de melding. Bij een checksumfout of mislukte
+verkleining is p2 nog intact en blijft Ubuntu bootbaar. Opnieuw starten is
+veilig; p3 wordt dan opnieuw opgebouwd.
 
-1. Herstart. De volgende boot staat al klaar als:
-     Ubuntu (initramfs shell - Omarchy prep)
-   Laat GRUB automatisch kiezen, of kies hem zelf in het menu.
-   Zie je het menu niet? Houd Esc of Shift ingedrukt tijdens het booten.
-3. Je komt in een dracut-shell met een prompt als:
-     pre-mount ...
-4. Voer uit:
-     mkdir -p /mnt
-     mount -o ro /dev/mmcblk0p2 /mnt
-     cp /mnt/home/deminidj/Documenten/Standaardproject/omarchy/offline-shrink.sh /tmp/
-     umount /mnt
-     sh /tmp/offline-shrink.sh
-5. Typ YES als het script daarom vraagt.
+6.4 De ISO vanaf p3 starten
 
-Wat het script doet:
-- Controleert dat het echt vanaf de initramfs draait en niet vanaf een
-  normale Ubuntu-boot.
-- Kopieert e2fsck, resize2fs, mke2fs, parted en partprobe plus hun libs
-  naar /tmp in RAM.
-- Controleert de ISO- en backup-checksum voordat er iets wordt gewist.
-- Verwijdert Snap, Flatpak, apt-cache, logs, /tmp, oude ISO-inspectietroep,
-  user-cache en Trash van p2.
-- Controleert p2 met e2fsck.
-- Verkleint het ext4-bestandssysteem en daarna de p2-partitie.
-  Het script probeert 23, 25, 27, 29, 31, 33 en 35 GiB; de eerste die past
-  wordt gebruikt.
-- Maakt p3 van 8 GiB aan het einde van de schijf (of hergebruikt hem).
-- Formatteert p3 als ext4 met label OMARCHY_STAGE en UUID
-  0f0f0f0f-1111-2222-3333-444444444444.
-- Kopieert de ISO, de backup, de inhoudslijst en de repo naar p3.
-- Controleert de kopieën op p3 met SHA-256.
-- Schrijft SHA256SUMS, delete-old-ubuntu.sh en RESTORE.md op p3.
-- Schrijft een GRUB-menu op p3.
-- Maakt een backup van de oude ESP-wrapper en laat de ESP naar p3 wijzen.
-- Verwijdert p1 en p2 NIET.
-- De ESP-wrapper probeert eerst p3. Als p3 ontbreekt of onleesbaar is, start
-  hij de oude p2 (zolang die nog bestaat).
-- Het p3-menu heeft ook een "Ubuntu (old root...)"-entry voor noodgevallen.
-  Die werkt alleen zolang p2 nog niet verwijderd is.
+Wat er moet gebeuren:
+- De laptop start de Omarchy-ISO vanaf p3, zonder USB-stick.
 
-Belangrijk:
-- Het script is zo gemaakt dat de ISO tijdens het kopiëren nog op p2 staat.
-- Daarom moet p2 groot genoeg blijven voor de ISO tot de kopie klaar is.
-- Onderbreek het script niet tijdens het verkleinen of kopiëren.
-- Als het verkleinen mislukt, blijft p2 bestaan en blijft Ubuntu bootbaar.
-- Als p3 al bestaat, hergebruikt en herformateert het script hem. De bron op
-  p2 wordt eerst gecontroleerd, dus een eerdere mislukte poging is veilig
-  opnieuw te draaien.
-
-6.4 Boot de Omarchy-ISO vanaf p3
-
+Wat jij doet:
 1. Herstart.
-2. Kies in GRUB:
-     Omarchy 4.5.0 ISO (staging)
-3. De ISO wordt via loopback vanaf p3 gestart.
-4. Gebruik NIET `copytoram=y`; deze laptop heeft maar 3,4 GiB RAM.
-   Het staging-menu gebruikt `copytoram=n`.
-5. De gebruikte ISO-parameters zijn:
-     archisobasedir=arch
-     img_dev=UUID=0f0f0f0f-1111-2222-3333-444444444444
-     img_loop="/omarchy-4.5.0-x86.iso"
-     copytoram=n
-     initramfs_options=size=90%
-     quiet splash
-     xe.enable_panel_replay=0
-     initramfs_async=0
-     intel_idle.states_off=0x3fc
+2. Kies in GRUB "Omarchy 4.5.0 ISO (staging)".
+3. Wacht tot de live-ISO klaar is.
 
-6.5 Verwijder de oude Ubuntu-root (p2)
+Het staging-menu regelt de loopback-start en gebruikt `copytoram=n`, omdat
+deze laptop maar 3,4 GiB RAM heeft. De ISO- en kernelparameters zijn al
+ingesteld; je hoeft ze niet aan te passen.
 
-Doe dit pas als de ISO goed is gestart en je zeker weet dat p3 bestaat.
+6.5 De oude Ubuntu-root verwijderen
 
-1. In de live ISO: druk op Ctrl+Alt+F2.
-2. Log in als root. Er is geen wachtwoord.
-3. Voer uit:
-     sh /run/archiso/img_dev/delete-old-ubuntu.sh
-4. Het script verwijdert alleen /dev/mmcblk0p2.
-5. p1 (oude ESP) en p3 (ISO + backup) blijven staan.
-6. Controleer met:
-     lsblk -o NAME,SIZE,FSTYPE,LABEL,PARTTYPENAME /dev/mmcblk0
-7. Herstart daarna.
+Wat er moet gebeuren:
+- Alleen p2 (de oude Ubuntu-root) verdwijnt.
+- p1 (ESP) en p3 (ISO + backup) blijven staan.
 
-Als je twijfelt: STOP. Je kunt beter opnieuw opstarten en eerst kijken dan
-per ongeluk p1 of p3 verwijderen.
+Wanneer:
+- Pas als de ISO goed is gestart en p3 zichtbaar is.
+- Niet eerder: zolang p2 bestaat, kun je terug naar Ubuntu.
 
-6.6 Installeer Omarchy
+Wat jij doet:
+1. Ga in de live-ISO naar een root-shell (Ctrl+Alt+F2).
+2. Log in als root; er is geen wachtwoord.
+3. Start het verwijderscript.
+4. Controleer dat alleen p2 weg is.
+5. Herstart.
 
-1. Start de Omarchy-ISO opnieuw vanaf p3.
-2. Kies in de installer:
-     /dev/mmcblk0
-3. Kies:
-     Free space / Vrije ruimte
-   Kies NIET "full disk" of "volledig wissen".
-   Dit is de veilige route naar hetzelfde eindresultaat. De installer mag
-   de ISO op p3 niet wissen voordat hij klaar is.
-4. De installer gebruikt de vrije ruimte tussen p1 en p3. Meestal hergebruikt
-   hij p1 als ESP; soms maakt hij een nieuwe ESP. Beide is goed.
-5. Gebruik gebruikersnaam `deminidj` als dat kan.
-6. Laat de installatie niet onderbreken.
-7. Na de installatie: herstart.
+Regelen:
+  sh /run/archiso/img_dev/delete-old-ubuntu.sh
+  lsblk -o NAME,SIZE,FSTYPE,LABEL,PARTTYPENAME /dev/mmcblk0
 
-Belangrijk:
-- De oude p1 (ESP) bestaat nog. Als hij nu de actieve ESP is, laat hem dan
-  staan; dat is normaal. Elke UEFI-installatie heeft een ESP nodig.
-- De oude p3 (staging) bestaat nog. Die verwijder je pas na de eerste goede
-  Omarchy-start en het terugzetten van de backup.
-- Als de laptop nu de oude GRUB van p1 start, zie je het staging-menu.
-  Gebruik dan het UEFI/bootmenu van de laptop (vaak F9 of Esc; kijk wat
-  het scherm zegt) om de nieuwe Omarchy/Arch-ingang te kiezen.
-- Verwijder p1 alleen als hij niet de actieve ESP is. Verwijder p3 pas als
-  Omarchy bewezen goed start en de backup is teruggezet.
+Het script weigert als p2 gemount is, als p2 niet de oude Ubuntu-UUID heeft,
+of als p3 niet het label OMARCHY_STAGE heeft. Twijfel je? Stop en start
+opnieuw.
+
+6.6 Omarchy installeren
+
+Wat er moet gebeuren:
+- Omarchy komt in de vrije ruimte tussen p1 en p3.
+- De ISO op p3 blijft tijdens de installatie bestaan.
+
+Wat jij doet:
+1. Start de ISO opnieuw vanaf p3.
+2. Kies schijf /dev/mmcblk0.
+3. Kies "Free space" / "Vrije ruimte"; nooit "full disk" of "volledig wissen".
+4. Gebruik gebruikersnaam `deminidj` als dat kan.
+5. Laat de installatie niet onderbreken.
+6. Herstart na de installatie.
+
+Waarom niet full-disk:
+- De ISO staat op p3, op dezelfde eMMC. Full-disk zou hem midden in de
+  installatie wissen. Free space geeft hetzelfde eindresultaat zonder dat
+  risico.
+
+Na de installatie:
+- De installer gebruikt meestal p1 als ESP; soms maakt hij een nieuwe.
+  Beide is goed.
+- p1 en p3 blijven staan tot je hebt gecontroleerd dat Omarchy goed start
+  en de backup terug staat.
+- Start de laptop nog de oude GRUB van p1, kies dan via het UEFI/bootmenu de
+  nieuwe Omarchy/Arch-ingang.
 
 6.7 Backup terugzetten
 
-Zie sectie 5. Kort:
-  sudo mkdir -p /mnt/stage
-  sudo mount /dev/mmcblk0p3 /mnt/stage
-  cd /mnt/stage
-  sha256sum -c SHA256SUMS
-  sudo tar --zstd -xpf omarchy-backup-20261202-v2.tar.zst -C /home/deminidj
+Wat er moet gebeuren:
+- De persoonlijke bestanden en configuraties uit de backup staan weer in
+  /home/deminidj.
+- De rechten van SSH- en GPG-sleutels kloppen.
 
-Daarna:
-- Wallpapers uit `Standaardproject/wallpapers/` naar een map in je home kopiëren.
-- F-key-remapper en freeze-fix toepassen (sectie 7).
-- Testen of alles werkt.
-- Pas daarna p3 opruimen en de root vergroten.
-- De oude p1 alleen opruimen als hij niet de actieve ESP is.
+Wat jij doet:
+- Mount p3, controleer SHA256SUMS en pak de backup uit in /home/deminidj.
+- Kopieer de wallpapers naar je home.
+- Pas daarna de fixes uit sectie 7 toe.
+- Test alles voordat je p3 opruimt.
 
-6.8 Oude partities opruimen en root vergroten (full-disk-equivalent)
+De exacte commando's staan in sectie 5. Gebruik de backup op p3, niet een
+oudere kopie.
 
-Doe dit ALLEEN als:
-- Omarchy normaal opstart.
+6.8 Opruimen en root vergroten
+
+Wat er moet gebeuren:
+- p3 (staging) verdwijnt.
+- De Omarchy-root krijgt de vrijgekomen ruimte.
+- De oude p1 blijft alleen als het de actieve ESP is.
+
+Wanneer:
+- Omarchy start normaal.
 - De backup is teruggezet en gecontroleerd.
-- Je zeker weet welke partitie je huidige root en ESP zijn.
+- Je weet zeker welke partitie je root en ESP zijn.
 
-Controleer eerst:
-  lsblk -o NAME,SIZE,FSTYPE,LABEL,UUID,MOUNTPOINTS /dev/mmcblk0
-  findmnt -no SOURCE,FSTYPE /
-  findmnt -no SOURCE,FSTYPE /boot/efi 2>/dev/null ||
-    findmnt -no SOURCE,FSTYPE /boot
-
-Oud:
-- p1: 1 GiB FAT32 met UUID A6D7-6A7F (oude Ubuntu-ESP)
-- p3: 8 GiB ext4 met label OMARCHY_STAGE en
-      UUID 0f0f0f0f-1111-2222-3333-444444444444 (staging)
-Nieuw:
-- de ESP die nu op /boot/efi of /boot staat
-- de root die nu op / staat (meestal btrfs)
+Wat jij doet:
+1. Controleer de indeling en de mountpoints.
+2. Verwijder p3, niet p1 en niet de root.
+3. Vergroot de rootpartitie en het bestandssysteem.
+4. Ruim oude Ubuntu-bestanden op de ESP alleen op als p1 niet de actieve
+   ESP is.
+5. Controleer daarna `df -h /`, `lsblk -f` en `findmnt /boot/efi`.
 
 Belangrijk:
 - Verwijder NOOIT de partitie die op / of op /boot/efi staat.
@@ -649,41 +640,34 @@ Belangrijk:
   start. De 1 GiB win je niet terug voor de root zonder partities te
   verplaatsen; laat hem anders gewoon leeg staan.
 
-Stap 1: staging (p3) verwijderen
+Regelen:
+  lsblk -o NAME,SIZE,FSTYPE,LABEL,UUID,MOUNTPOINTS /dev/mmcblk0
+  findmnt -no SOURCE,FSTYPE /
+  findmnt -no SOURCE,FSTYPE /boot/efi 2>/dev/null ||
+    findmnt -no SOURCE,FSTYPE /boot
+
+  # p3 verwijderen: het nummer met label OMARCHY_STAGE.
   sudo umount /mnt/stage 2>/dev/null || true
   sudo parted /dev/mmcblk0 print
-  # Zoek de partitie met label OMARCHY_STAGE / UUID 0f0f...
   sudo parted /dev/mmcblk0 rm <p3-nummer>
   sudo partprobe /dev/mmcblk0
   sudo udevadm settle
 
-Stap 2: root vergroten
-  lsblk -o NAME,SIZE,FSTYPE,MOUNTPOINTS /dev/mmcblk0
-  # <root-nummer> is de partitie die op / staat
+  # De root vergroten: het nummer van de partitie die op / staat.
   sudo growpart /dev/mmcblk0 <root-nummer>
-  # Bij btrfs:
   sudo btrfs filesystem resize max /
-  # Bij ext4:
+  # Bij ext4 in plaats van btrfs:
   sudo resize2fs /dev/mmcblk0p<root-nummer>
 
-Als growpart ontbreekt:
-  sudo pacman -S cloud-guest-utils
-  # Daarna de growpart-regel opnieuw.
-
-Stap 3 (optioneel): oude Ubuntu-ESP opruimen
-  # Alleen als p1 niet de actieve ESP is:
+  # Oude ESP opruimen, alleen als p1 niet de actieve ESP is:
   sudo mkdir -p /mnt/oldesp
   sudo mount /dev/mmcblk0p1 /mnt/oldesp
   sudo rm -rf /mnt/oldesp/EFI/ubuntu
   sudo umount /mnt/oldesp
   sudo efibootmgr
-  # Verwijder een oude Ubuntu-entry alleen als je zeker weet dat Omarchy
-  # via een andere entry start:
   sudo efibootmgr -b <Boot-nummer> -B
 
-  # Is p1 wél de actieve ESP? Laat de partitie staan. Verwijder alleen
-  # oude Ubuntu-bestanden als je zeker weet dat je bootloader niet in
-  # /boot/efi/EFI/ubuntu staat.
+Ontbreekt growpart? Installeer cloud-guest-utils en probeer opnieuw.
 
 Controleer daarna:
   df -h /
