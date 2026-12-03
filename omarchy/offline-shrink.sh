@@ -139,7 +139,9 @@ cp -L "$MNT_OLD/lib64/ld-linux-x86-64.so.2" "$TOOLS/" 2>/dev/null || true
 sync
 
 run() {
-  "$TOOLS/ld-linux-x86-64.so.2" --library-path "$TOOLS" "$@"
+  cmd=$1
+  shift
+  "$TOOLS/ld-linux-x86-64.so.2" --library-path "$TOOLS" "$TOOLS/$cmd" "$@"
 }
 export MKE2FS_CONFIG="$TOOLS/mke2fs.conf"
 
@@ -187,7 +189,10 @@ if [ "$P2_SIZE_B" -gt $((22 * GIB)) ]; then
     log "Trying: filesystem ${FS_GIB} GiB, partition end ${PART_GIB} GiB"
     if run resize2fs "$PART" "${FS_GIB}G"; then
       run e2fsck -f -y "$PART" || true
-      run parted -s "$DISK" unit GiB resizepart 2 "$PART_GIB" ||
+      # parted -s still refuses to shrink without an interactive "Yes".
+      # ---pretend-input-tty lets us answer that prompt safely.
+      printf 'Yes\nYes\nYes\n' |
+        run parted ---pretend-input-tty "$DISK" unit GiB resizepart 2 "$PART_GIB" ||
         die "parted could not resize partition 2"
       run partprobe "$DISK" || true
       command -v udevadm >/dev/null 2>&1 && udevadm settle || true
