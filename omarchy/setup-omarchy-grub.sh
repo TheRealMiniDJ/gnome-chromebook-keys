@@ -1,41 +1,27 @@
 #!/usr/bin/env bash
-# Add a temporary GRUB entry that boots the Omarchy ISO from the Ubuntu
-# filesystem, without a USB stick. This does not change any partition.
+# Add a temporary GRUB entry that boots Ubuntu's dracut initramfs shell.
+#
+# This is only used to run omarchy/offline-shrink.sh while the old Ubuntu root
+# is NOT mounted. It does not change any partition.
 #
 # Run as root:
 #   sudo ./omarchy/setup-omarchy-grub.sh
 #
-# The entry boots Omarchy's live system with copytoram=y. That loads the live
-# system into RAM so the eMMC can be prepared from inside the live session.
+# The entry stops at the dracut pre-mount breakpoint, so /dev/mmcblk0p2 is
+# still unmounted. From that shell run:
+#
+#   mkdir -p /mnt
+#   mount -o ro /dev/mmcblk0p2 /mnt
+#   cp /mnt/home/deminidj/Documenten/Standaardproject/omarchy/offline-shrink.sh /tmp/
+#   umount /mnt
+#   sh /tmp/offline-shrink.sh
 set -euo pipefail
 
-ISO="${1:-/home/deminidj/Downloads/omarchy-4.5.0-x86.iso}"
-EXPECTED_SHA256="5d6288bc57f96f6231719830457582c846a2291985201c36a9a7d1216978b00f"
 CUSTOM="/etc/grub.d/40_custom"
 DEFAULT="/etc/default/grub"
 
 [[ $(id -u) -eq 0 ]] || {
-  echo "Run this script with sudo." >&2
-  exit 1
-}
-
-[[ -f $ISO ]] || {
-  echo "ISO not found: $ISO" >&2
-  exit 1
-}
-
-echo "==> Checking ISO size and SHA-256"
-SIZE=$(stat -c %s "$ISO")
-[[ $SIZE -eq 6540910592 ]] || {
-  echo "Unexpected ISO size: $SIZE bytes (expected 6540910592)." >&2
-  echo "The download may still be running or incomplete." >&2
-  exit 1
-}
-ACTUAL_SHA256=$(sha256sum "$ISO" | awk '{print $1}')
-[[ $ACTUAL_SHA256 == "$EXPECTED_SHA256" ]] || {
-  echo "SHA-256 mismatch." >&2
-  echo "expected: $EXPECTED_SHA256" >&2
-  echo "actual:   $ACTUAL_SHA256" >&2
+  echo "Run this script with sudo or pkexec." >&2
   exit 1
 }
 
@@ -45,38 +31,54 @@ ROOT_UUID=$(findmnt -no UUID /)
   exit 1
 }
 
-echo "==> Adding the Omarchy live entry to $CUSTOM"
-# Remove an older copy of this entry, if present, so reruns stay idempotent.
-if grep -q "Omarchy 4.5.0 ISO (live, RAM)" "$CUSTOM" 2>/dev/null; then
-  cp -a "$CUSTOM" "$CUSTOM.bak.$(date +%Y%m%d-%H%M%S)"
-  sed -i '/^menuentry .Omarchy 4\.5\.0 ISO (live, RAM)/,/^}/d' "$CUSTOM"
-fi
+KVER=$(uname -r)
+[[ -f /boot/vmlinuz-$KVER && -f /boot/initrd.img-$KVER ]] || {
+  echo "Kernel or initramfs not found for $KVER." >&2
+  exit 1
+}
 
-cat >> "$CUSTOM" <<EOF
+echo "==> Backing up GRUB configuration"
+cp -a "$CUSTOM" "$CUSTOM.bak.$(date +%Y%m%d-%H%M%S)"
+cp -a "$DEFAULT" "$DEFAULT.bak.$(date +%Y%m%d-%H%M%S)"
 
-menuentry 'Omarchy 4.5.0 ISO (live, RAM)' --class omarchy --class gnu-linux --class os {
+echo "==> Replacing the Omarchy initramfs GRUB entry"
+# Remove an older copy of this block, if present, so reruns stay idempotent.
+sed -i '/^# BEGIN OMARCHY INITRAMFS ENTRY$/,/^# END OMARCHY INITRAMFS ENTRY$/d' "$CUSTOM"
+# Also remove the old copytoram=y live entry from the abandoned first attempt.
+sed -i '/^menuentry .Omarchy 4\.5\.0 ISO (live, RAM)/,/^}/d' "$CUSTOM" 2>/dev/null || true
+
+cat >>"$CUSTOM" <<EOF
+
+# BEGIN OMARCHY INITRAMFS ENTRY
+menuentry 'Ubuntu (initramfs shell - Omarchy prep)' --id 'omarchy-initramfs-shell' {
+    insmod gzio
     insmod part_gpt
     insmod ext2
-    insmod loopback
-    insmod iso9660
-    set isofile='$ISO'
-    search --no-floppy --file --set=root \$isofile
-    loopback loop \$isofile
-    linux (loop)/arch/boot/x86_64/vmlinuz-linux-omarchy img_dev=/dev/disk/by-uuid/$ROOT_UUID img_loop=\$isofile archisobasedir=arch copytoram=y
-    initrd (loop)/arch/boot/x86_64/initramfs-linux-omarchy.img
+    search --no-floppy --fs-uuid --set=root $ROOT_UUID
+    linux /boot/vmlinuz-$KVER root=UUID=$ROOT_UUID ro quiet splash rd.break=pre-mount
+    initrd /boot/initrd.img-$KVER
 }
+# END OMARCHY INITRAMFS ENTRY
 EOF
 
 echo "==> Making the GRUB menu visible for the next boot"
-if ! grep -q '^GRUB_TIMEOUT=10$' "$DEFAULT"; then
-  cp -a "$DEFAULT" "$DEFAULT.bak.$(date +%Y%m%d-%H%M%S)"
-  sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=10/' "$DEFAULT"
+if grep -q '^GRUB_TIMEOUT_STYLE=' "$DEFAULT"; then
+  sed -i 's/^GRUB_TIMEOUT_STYLE=.*/GRUB_TIMEOUT_STYLE=menu/' "$DEFAULT"
+else
+  echo 'GRUB_TIMEOUT_STYLE=menu' >>"$DEFAULT"
 fi
-sed -i 's/^GRUB_TIMEOUT_STYLE=.*/GRUB_TIMEOUT_STYLE=menu/' "$DEFAULT"
+if grep -q '^GRUB_TIMEOUT=' "$DEFAULT"; then
+  sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=15/' "$DEFAULT"
+else
+  echo 'GRUB_TIMEOUT=15' >>"$DEFAULT"
+fi
 
 echo "==> Updating GRUB"
 update-grub
 
 echo
-echo "Done. Reboot and choose 'Omarchy 4.5.0 ISO (live, RAM)'."
-echo "The live system is read-only and does not install anything by itself."
+echo "Done. Reboot and choose:"
+echo "  Ubuntu (initramfs shell - Omarchy prep)"
+echo
+echo "At the dracut shell prompt, follow the instructions at the top of"
+echo "omarchy/offline-shrink.sh."

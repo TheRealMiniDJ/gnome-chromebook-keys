@@ -1,0 +1,1100 @@
+================================================================================
+CHROMEBOOK / OMARCHY - ALLES OP EEN RIJ
+HP Bloog Chromebook - Ubuntu GNOME -> Omarchy (Arch + Hyprland)
+Laatst bijgewerkt: 3 december 2026
+================================================================================
+
+LEES DIT EERST
+---------------
+Dit bestand is de complete overdracht van wat we op deze Chromebook hebben
+gedaan en wat er nog moet gebeuren. Het bevat:
+
+  1. De huidige staat van de laptop en de schijfindeling.
+  2. Alle sneltoetsen en F-toetsen die we hebben gemaakt.
+  3. De AC-unplug freeze workaround (GOOG0003:00).
+  4. De overige desktopinstellingen, thema's, wallpapers en Emote.
+  5. Wat er in de backup zit en hoe je hem terugzet.
+  6. Stap voor stap Omarchy installeren zonder USB-stick.
+  7. Na de installatie: backup terugzetten en de Chromebook-fixes toepassen.
+  8. Hoe je dit op een tweede laptop doet.
+  9. Waarschuwingen, checks en herstel.
+ 10. Overzicht van alle bestanden, paden en checksums.
+
+BELANGRIJK:
+- De echte Omarchy-installatie is nog NIET uitgevoerd.
+- De oude Ubuntu-root (p2) is nog NIET verkleind of verwijderd.
+- De staging-partitie (p3) is nog NIET gemaakt.
+- De GRUB-ingang voor de initramfs-shell is WEL toegevoegd.
+- Het GRUB-menu is WEL zichtbaar gemaakt (15 seconden).
+- Backup en ISO zijn gecontroleerd en in orde.
+
+Maak geen keuze die "volledig wissen" of "full disk" heet zolang de ISO op
+p3 staat. De ISO staat dan op dezelfde schijf en zou tijdens de installatie
+gewist worden. Gebruik altijd "Free space" / "Vrije ruimte".
+
+
+================================================================================
+1. DEZE CHROMEBOOK EN DE HUIDIGE SCHIJFINDELING
+================================================================================
+
+Hardware:
+- HP Bloog Chromebook
+- Intel Pentium Silver N5030
+- 3,4 GiB RAM
+- 58,2 GB eMMC
+- coreboot UEFI, geen Secure Boot
+- GRUB-menu stond eerst verborgen met timeout 0; nu zichtbaar met 15 sec.
+
+Schijf /dev/mmcblk0 (62.537.072.640 bytes):
+- p1: 1.127.219.200 bytes, FAT32 ESP, UUID A6D7-6A7F, gemount op /boot/efi
+- p2: 61.407.756.288 bytes, ext4, UUID 8cfaa609-691f-4393-a171-716b4e3ba119,
+      de huidige Ubuntu-root, gemount op /
+
+Het doel:
+- Ubuntu volledig vervangen door Omarchy.
+- Persoonlijke bestanden, sneltoetsen, wallpapers en configuraties bewaren.
+- Geen USB-stick nodig; de Omarchy-ISO wordt via GRUB vanaf de eMMC gestart.
+- Na een geslaagde Omarchy-start worden de oude partities opgeruimd.
+
+Vrije ruimte na het verwijderen van p2:
+- Ongeveer 52.819.918.848 bytes = 49,19 GiB.
+- De Omarchy-installer heeft minimaal 32 GiB nodig.
+- De staging-partitie p3 wordt 8 GiB en staat aan het einde van de schijf.
+- De ISO is 6.540.910.592 bytes; samen met backup en repo past dat in p3.
+
+Huidige staat:
+[x] Hardware en schijf gecontroleerd.
+[x] Omarchy 4.5.0 ISO gedownload en SHA-256 gecontroleerd.
+[x] Persoonlijke backup gemaakt, getest en SHA-256 gecontroleerd.
+[x] Repo met scripts en configuraties bijgewerkt.
+[x] GRUB-ingang "Ubuntu (initramfs shell - Omarchy prep)" toegevoegd.
+[x] GRUB-menu zichtbaar gemaakt.
+[x] Oude troep en niet-nodige bestanden verwijderd.
+[ ] p2 verkleinen.
+[ ] p3 maken en ISO + backup + repo erop zetten.
+[ ] p2 verwijderen vanuit de live ISO.
+[ ] Omarchy installeren.
+[ ] Backup terugzetten.
+[ ] Chromebook-fixes toepassen.
+[ ] Oude p1/p3 opruimen en Omarchy-root vergroten.
+
+
+================================================================================
+2. SNELTOETSEN EN F-TOETSEN
+================================================================================
+
+De F-toetsen van deze Chromebook zijn geen normale F1-F12. We hebben ze
+omgebouwd met een evdev/uinput-remapper:
+
+- Bestand: gnome-keys/bin/gnome-fkeys.py
+- Service: gnome-keys/systemd-user/gnome-fkeys.service
+- De service heet: gnome-fkeys.service (systemd --user)
+- De remapper pakt het toetsenbord en stuurt de gewenste toetsen door.
+- Super+F1..F12 blijft echte F1..F12 geven.
+- De remapper gebruikt onder andere ydotool, brightnessctl en python3-evdev.
+
+2.1 Gewone F-toetsen (zonder Super)
+
+  F1    = Alt+Left        (terug)
+  F2    = Alt+Right       (verder)
+  F3    = Ctrl+R          (vernieuwen)
+  F4    = fullscreen      (via ScrollLock)
+  F5    = screenshot-UI   (via Print)
+  F6    = helderheid omlaag, vasthouden voor herhalen
+  F7    = helderheid omhoog, vasthouden voor herhalen
+  F8    = mute
+  F9    = volume omlaag, vasthouden voor herhalen
+  F10   = volume omhoog, vasthouden voor herhalen
+
+2.2 Met Super
+
+  Super+F1..F12 = echte F1..F12 (geen GNOME-actie)
+  Super+B       = Browser (Firefox)
+  Super+F       = Bestanden (Nautilus)
+  Super+T       = Terminal (Ptyxis op Ubuntu)
+  Super+Backspace = Delete
+  Super+.       = Emote (emoji-kiezer)
+  Super+W       = venster sluiten
+  Super+Escape  = screensaver
+  Super+slepen  = venster verplaatsen (mouse-button-modifier is Super)
+
+2.3 Met Alt
+
+  Alt+F6        = helderheid -1% (fijn)
+  Alt+F7        = helderheid +1% (fijn)
+  Alt+F9        = volume -1% (fijn, met hold)
+  Alt+F10       = volume +1% (fijn, met hold)
+
+2.4 Overige toetsen en vensters
+
+  Beide Shifts  = Caps Lock
+  Ctrl+Alt+1..4 = naar werkruimte 1..4
+  Print         = screenshot-UI
+  ScrollLock    = fullscreen
+
+Bewust NIET aangepast:
+- Werkruimtes
+- Dash-to-dock
+- Super+1..10 app-hotkeys
+- Standaard GNOME-werkruimtegedrag
+
+Bewust uitgeschakeld of leeggemaakt:
+- cycle-group
+- cycle-group-backward
+- begin-move
+- toggle-maximized
+- toggle-tiled-left
+- toggle-tiled-right
+- GNOME volume-mute / volume-down / volume-up (de remapper doet dit)
+- GNOME help-toets
+- IBus emoji-hotkey
+
+Waarom:
+- De remapper doet de F-toetsen op evdev-niveau.
+- GNOME mag dezelfde toetsen niet nog een keer afvangen.
+- Daarom zijn de GNOME-volume- en hulptoetsen leeggemaakt.
+- De echte volume-, mute- en helderheidstoetsen worden door de remapper
+  gegenereerd en door GNOME via de officiële OSD getoond.
+
+Bestanden die hierbij horen:
+- gnome-keys/bin/gnome-fkeys.py       - evdev/uinput-remapper
+- gnome-keys/bin/gnome-send-key       - ydotool-hulp
+- gnome-keys/bin/gnome-brightness-step - helderheidshulp
+- gnome-keys/bin/open-emote.sh        - Emote openen/activeren
+- gnome-keys/systemd-user/gnome-fkeys.service
+- gnome-keys/install.sh               - installeert alles
+- backup/gnome-keybindings-backup.txt - volledige dconf/keybinding-dump
+- backup/gnome-dconf-backup.txt       - uitgebreide GNOME-dconf-backup
+- backup/gtk-dconf-backup.txt         - GTK-bestandsdialoog-instellingen
+
+Ubuntu/GNOME installeren:
+  cd ~/Documenten/Standaardproject
+  ./install.sh
+  # of, inclusief AC-freeze workaround:
+  ./freeze
+
+Na de installatie:
+- Log uit en weer in als de F-toetsen of Super nog niet werken.
+- Dat is nodig voor de input-groep en /dev/uinput.
+- Test daarna F1-F10, Super+F1..F12, Alt+F6/F7, Alt+F9/F10 en Super+.
+
+Benodigde Ubuntu-pakketten:
+- ydotool
+- brightnessctl
+- python3-evdev
+
+Het installatiescript installeert deze met apt als ze ontbreken.
+
+Op Arch/Omarchy zijn de pakketnamen anders:
+- python-evdev
+- ydotool (controleer of het in de officiële repo of AUR staat)
+- brightnessctl
+- libcanberra (voor het volumegeluid; optioneel)
+- wtype (alternatief voor Delete sturen)
+- wireplumber (voor wpctl; zit standaard in Omarchy)
+- util-linux (voor logger; zit standaard op Arch)
+
+
+================================================================================
+3. AC-UNPLUG FREEZE WORKAROUND (GOOG0003:00)
+================================================================================
+
+Probleem:
+- Op deze HP/Chromebook kan de laptop vastlopen als de stroomadapter wordt
+  losgekoppeld.
+- Oorzaak is de ChromeOS USB-PD notify-ACPI-driver rond GOOG0003:00
+  (cros-usbpd-notify-acpi).
+
+Oplossing:
+- Alleen GOOG0003:00 wordt losgekoppeld van cros-usbpd-notify-acpi.
+- GOOG0004:00 / de charger wordt NOOIT aangeraakt.
+- Er komt een systemd-service en een udev-regel.
+- De GNOME-energieinstellingen worden veilig gezet.
+
+Geïnstalleerde bestanden:
+- /usr/local/bin/fix-cros-usbpd-unbind.sh
+- /etc/systemd/system/fix-cros-usbpd-freeze.service
+- /etc/udev/rules.d/99-cros-usbpd-no-notify.rules
+- /usr/share/deminidj-opencode/scripts/fix-ac-unplug-freeze.sh
+- /usr/share/deminidj-opencode/scripts/fix-cros-usbpd-unbind.sh
+- /usr/share/deminidj-opencode/scripts/fix-cros-usbpd-freeze.service
+- /usr/share/deminidj-opencode/scripts/99-cros-usbpd-no-notify.rules
+
+GNOME-energie die hierbij hoort:
+- sleep-inactive-battery-type = nothing
+- sleep-inactive-battery-timeout = 3600
+- power-saver-profile-on-low-battery = false
+- sleep-inactive-ac-type = nothing
+- sleep-inactive-ac-timeout = 3600
+
+Installeren op Ubuntu/GNOME:
+  cd ~/Documenten/Standaardproject/ac-freeze-workaround
+  sudo ./install.sh
+
+Controleren:
+  systemctl status fix-cros-usbpd-freeze.service --no-pager
+  ls /sys/bus/platform/drivers/cros-usbpd-notify-acpi
+  ls /sys/bus/platform/drivers/cros-usbpd-charger
+
+Verwacht:
+- GOOG0003:00 staat niet meer in de notify-driver.
+- De charger-driver is nog aanwezig.
+- De service is enabled en active.
+
+Op Omarchy/Arch:
+- De systemd-service en udev-regel werken ook op Arch.
+- De gsettings-regels zijn GNOME-specifiek. Op Hyprland worden ze
+  overgeslagen of falen ze zonder gevaar; de kern van de fix blijft werken.
+- Controleer eerst of de driver bestaat:
+    ls /sys/bus/platform/drivers/cros-usbpd-notify-acpi
+  Als die map niet bestaat, is de driver niet geladen en is de workaround
+  waarschijnlijk niet nodig.
+- Controleer daarna:
+    systemctl status fix-cros-usbpd-freeze.service --no-pager
+
+Handmatig ongedaan maken (alleen als je zeker weet dat je het wilt):
+  sudo systemctl disable --now fix-cros-usbpd-freeze.service
+  sudo rm -f /etc/systemd/system/fix-cros-usbpd-freeze.service
+  sudo rm -f /usr/local/bin/fix-cros-usbpd-unbind.sh
+  sudo rm -f /etc/udev/rules.d/99-cros-usbpd-no-notify.rules
+  sudo systemctl daemon-reload
+  sudo udevadm control --reload-rules
+  # Eventueel opnieuw binden, daarna rebooten:
+  echo GOOG0003:00 | sudo tee /sys/bus/platform/drivers/cros-usbpd-notify-acpi/bind
+Let op: de workaround is bewust veilig gehouden. Raak GOOG0004:00 niet aan.
+
+Bestanden:
+- ac-freeze-workaround/install.sh
+- ac-freeze-workaround/fix-cros-usbpd-unbind.sh
+- ac-freeze-workaround/fix-cros-usbpd-freeze.service
+- ac-freeze-workaround/99-cros-usbpd-no-notify.rules
+- ac-freeze-workaround/fix-ac-unplug-freeze.sh
+- ac-freeze-workaround/README.md
+
+
+================================================================================
+4. OVERIGE DESKTOPINSTELLINGEN, THEMA'S, WALLPAPERS EN EMOTE
+================================================================================
+
+Deze instellingen zaten in de oude GNOME-sessie en zijn als referentie
+opgeslagen. Op Hyprland/Omarchy werken niet alle GNOME-instellingen hetzelfde;
+gebruik dit als lijst en pas aan waar nodig.
+
+Uiterlijk:
+- Kleurenschema: prefer-dark
+- Accentkleur: rood
+- GTK-thema: Yaru-red-dark
+- Icon-thema: Yaru-red-dark
+- Achtergrond (licht):
+  /usr/share/backgrounds/Stonking_Stingray_Minimal_Light_by_dmxplx.png
+- Achtergrond (donker):
+  /usr/share/backgrounds/Stonking_Stingray_Minimal_Dark_by_dmxplx.png
+- Batterijpercentage tonen: uit
+- Edge-tiling: uit
+- Touchpad: click-method = areas
+
+Toetsenbord/input:
+- Input source: us
+- xkb-options: ['shift:both_capslock']  (beide Shifts = Caps Lock)
+- IBus emoji-hotkey: uit
+
+Vensters/werkruimtes:
+- mouse-button-modifier: <Super>
+- close: <Super>W
+- screensaver: <Super>Escape
+- toggle-fullscreen: ScrollLock
+- show-screenshot-ui: Print
+- switch-to-workspace-1..4: Ctrl+Alt+1..4
+- cycle-group, cycle-group-backward, begin-move, toggle-maximized: leeg
+- toggle-tiled-left, toggle-tiled-right: leeg
+- Super+1..10 en dash-to-dock: niet aangepast
+
+Wallpapers:
+- De door jou gemaakte wallpapers staan in:
+    ~/Afbeeldingen/wallkpapers made by De Mini DJ/
+- Deze zitten in de persoonlijke backup.
+- De twee Ubuntu-systeemachtergronden zijn extra gekopieerd naar:
+    Standaardproject/wallpapers/
+- Na het terugzetten kun je ze in Omarchy/Hyprland instellen.
+
+Emote:
+- Flatpak: com.tomjwatson.Emote
+- Autostart: backup/com.tomjwatson.Emote.autostart.desktop
+- Lokale launcher-override: gnome-keys/applications/com.tomjwatson.Emote.desktop
+  (NoDisplay=true, zodat hij niet dubbel in het menu staat)
+- open-emote.sh activeert een draaiende Emote of start hem via flatpak.
+- Super+. is gekoppeld aan open-emote.sh.
+- Op Arch/Omarchy: flatpak install flathub com.tomjwatson.Emote
+- Daarna eventueel de autostart/desktop-bestanden naar de juiste flatpak-
+  configuratie kopiëren. De exacte flatpak-paden verschillen per distro.
+
+Favorieten/apps die in de oude GNOME zaten (referentie):
+- Firefox, Thunderbird, Nautilus, Rhythmbox, LibreOffice Writer,
+  Snap Store, Yelp.
+- Deze zijn niet allemaal nodig op Omarchy; het zijn gebruikersvoorkeuren.
+
+GNOME-dconf:
+- backup/gnome-dconf-backup.txt
+- backup/gnome-keybindings-backup.txt
+- backup/gtk-dconf-backup.txt
+- Op Ubuntu/GNOME kun je met dconf load / < bestand de instellingen
+  terugzetten. Dit overschrijft je huidige dconf; maak eerst een eigen backup.
+- Op Hyprland heeft dconf geen zin; gebruik de tekst als referentie.
+
+Let op:
+- De dconf-backup verwijst naar paden als /home/deminidj en naar
+  /usr/share/backgrounds/... . Als je gebruikersnaam of wallpaperpad anders
+  is, moeten die paden worden aangepast.
+- De systeemachtergronden zijn daarom ook los in de repo gezet.
+
+
+================================================================================
+5. BACKUP: WAT ERIN ZIT, CONTROLEREN EN TERUGZETTEN
+================================================================================
+
+Backupbestand:
+  /home/deminidj/omarchy-backup-20261202-v2.tar.zst
+
+Grootte:
+  170.121.924 bytes (ongeveer 162 MiB)
+
+Aantal regels in de inhoudslijst:
+  2819 entries
+
+SHA-256:
+  78346c96dd87b186dc5feb87786ba7d6208ca66020b02d04fb85553d4b9bd6d6
+
+Inhoudslijst:
+  /home/deminidj/omarchy-backup-20261202-v2.tar.zst.list
+
+Wat zit erin:
+- Documenten
+- Afbeeldingen (inclusief je eigen wallpapers en schermafbeeldingen)
+- Bureaublad
+- Video's
+- Muziek
+- Projecten
+- Openbaar
+- Sjablonen
+- chromebook-linux-audio
+- .bash_history
+- .gitconfig
+- .gnupg
+- .ssh
+- .config
+- .local/share/net.millida.launcher/minecraft/profiles
+- snap/firefox/common/.mozilla
+- snap/thunderbird/common
+- .var/app/com.tomjwatson.Emote
+- gnome-keybindings-backup.txt
+
+Wat zit er bewust NIET in:
+- Snap- en Flatpak-app-payloads (groot en opnieuw te installeren)
+- GNOME Boxes VM-images
+- Minecraft assets/libraries
+- Pakketcaches
+- Thumbnails
+- Gedownloade ISO's
+- .config/ai.opencode.desktop
+- Caches, sockets en lockbestanden
+
+Belangrijk:
+- De backup kan SSH- en GPG-sleutels bevatten. Bewaar hem privé.
+- De backup staat niet in de openbare GitHub-repo.
+- De backup wordt tijdens de staging naar p3 gekopieerd.
+- Bewaar ook een kopie op je tweede laptop of een ander veilig medium.
+  De p3-backup staat op dezelfde eMMC; als de schijf stukgaat, ben je hem kwijt.
+
+Controleren:
+  echo '78346c96dd87b186dc5feb87786ba7d6208ca66020b02d04fb85553d4b9bd6d6  /home/deminidj/omarchy-backup-20261202-v2.tar.zst' | sha256sum -c -
+
+Terugzetten (na de Omarchy-installatie):
+  sudo mkdir -p /mnt/stage
+  sudo mount /dev/mmcblk0p3 /mnt/stage
+  cd /mnt/stage
+  sha256sum -c SHA256SUMS
+  sudo tar --zstd -xpf omarchy-backup-20261202-v2.tar.zst -C /home/deminidj
+
+Daarna eigenaar en rechten controleren:
+  sudo chown -R deminidj:deminidj /home/deminidj
+  chmod 700 /home/deminidj/.ssh /home/deminidj/.gnupg
+  chmod 600 /home/deminidj/.ssh/id_* 2>/dev/null || true
+  chmod 600 /home/deminidj/.gnupg/private-keys-v1.d/*.key 2>/dev/null || true
+
+Let op:
+- Als je op Omarchy een andere gebruikersnaam dan deminidj hebt, pas
+  chown en de paden aan.
+- De backup is gemaakt met `tar -C /home/deminidj`, dus de mappen staan
+  relatief in de archive (Documenten/, .config/, enz.).
+- Pak hem daarom uit in /home/deminidj, niet in /.
+- Controleer na het uitpakken of Firefox/Thunderbird-profielen op de juiste
+  plek staan. Op Arch zijn de standaardpaden vaak anders dan op Ubuntu.
+- Snap bestaat niet op Arch; de Firefox/Thunderbird-snapdata is vooral
+  bedoeld als referentie. Importeer wat nodig is in de nieuwe profielen.
+- Flatpak Emote-data kan naar de Flatpak-map van de nieuwe installatie.
+
+
+================================================================================
+6. OMARCHY INSTALLEREN ZONDER USB-STICK
+================================================================================
+
+Dit is de gevaarlijkste sectie. Lees hem helemaal voordat je begint.
+De huidige Ubuntu-root blijft bestaan tot je zelf `delete-old-ubuntu.sh`
+draait. Daarna is de oude Ubuntu-installatie weg.
+
+6.1 Wat je nodig hebt
+
+- Deze Chromebook met Ubuntu.
+- De Omarchy 4.5.0 ISO:
+    /home/deminidj/Downloads/omarchy-4.5.0-x86.iso
+- De backup:
+    /home/deminidj/omarchy-backup-20261202-v2.tar.zst
+- De repo:
+    /home/deminidj/Documenten/Standaardproject
+- Stroomadapter aangesloten.
+- Geen USB-stick nodig.
+
+ISO controleren:
+  echo '5d6288bc57f96f6231719830457582c846a2291985201c36a9a7d1216978b00f  /home/deminidj/Downloads/omarchy-4.5.0-x86.iso' | sha256sum -c -
+
+Backup controleren:
+  echo '78346c96dd87b186dc5feb87786ba7d6208ca66020b02d04fb85553d4b9bd6d6  /home/deminidj/omarchy-backup-20261202-v2.tar.zst' | sha256sum -c -
+
+6.2 GRUB-ingang voor de initramfs-shell
+
+Deze is al toegevoegd op deze laptop. Op een andere laptop voer je uit:
+  cd ~/Documenten/Standaardproject
+  sudo ./omarchy/setup-omarchy-grub.sh
+
+Wat het doet:
+- Voegt "Ubuntu (initramfs shell - Omarchy prep)" toe aan GRUB.
+- Zet GRUB_TIMEOUT_STYLE=menu en GRUB_TIMEOUT=15.
+- Draait update-grub.
+- Verandert GEEN partitie.
+
+De gebruikte kernel-parameters:
+  root=UUID=8cfaa609-691f-4393-a171-716b4e3ba119 ro quiet splash rd.break=pre-mount
+
+Als er vóór de migratie een kernelupdate komt, draai je het script opnieuw.
+Het pakt dan automatisch de nieuwe kernel en initrd.
+
+Belangrijk:
+- Ubuntu gebruikt hier dracut, geen initramfs-tools.
+- Daarom is het juiste commando `rd.break=pre-mount`.
+- `break=premount` werkt hier NIET.
+- De shell komt vóór het mounten van de oude root.
+
+6.3 Boot de initramfs-shell
+
+1. Herstart.
+2. Kies in GRUB:
+     Ubuntu (initramfs shell - Omarchy prep)
+   Zie je het menu niet? Houd Esc of Shift ingedrukt tijdens het booten.
+3. Je komt in een dracut-shell met een prompt als:
+     pre-mount ...
+4. Voer uit:
+     mkdir -p /mnt
+     mount -o ro /dev/mmcblk0p2 /mnt
+     cp /mnt/home/deminidj/Documenten/Standaardproject/omarchy/offline-shrink.sh /tmp/
+     umount /mnt
+     sh /tmp/offline-shrink.sh
+5. Typ YES als het script daarom vraagt.
+
+Wat het script doet:
+- Controleert dat het echt vanaf de initramfs draait en niet vanaf een
+  normale Ubuntu-boot.
+- Kopieert e2fsck, resize2fs, mke2fs, parted en partprobe plus hun libs
+  naar /tmp in RAM.
+- Controleert de ISO- en backup-checksum voordat er iets wordt gewist.
+- Verwijdert Snap, Flatpak, apt-cache, logs, /tmp, oude ISO-inspectietroep,
+  user-cache en Trash van p2.
+- Controleert p2 met e2fsck.
+- Verkleint het ext4-bestandssysteem en daarna de p2-partitie.
+  Het script probeert 23, 25, 27, 29, 31, 33 en 35 GiB; de eerste die past
+  wordt gebruikt.
+- Maakt p3 van 8 GiB aan het einde van de schijf.
+- Formatteert p3 als ext4 met label OMARCHY_STAGE en UUID
+  0f0f0f0f-1111-2222-3333-444444444444.
+- Kopieert de ISO, de backup, de inhoudslijst en de repo naar p3.
+- Controleert de kopieën op p3 met SHA-256.
+- Schrijft SHA256SUMS, delete-old-ubuntu.sh en RESTORE.md op p3.
+- Schrijft een GRUB-menu op p3.
+- Maakt een backup van de oude ESP-wrapper en laat de ESP naar p3 wijzen.
+- Verwijdert p1 en p2 NIET.
+- De ESP-wrapper probeert eerst p3. Als p3 ontbreekt of onleesbaar is, start
+  hij de oude p2 (zolang die nog bestaat).
+- Het p3-menu heeft ook een "Ubuntu (old root...)"-entry voor noodgevallen.
+  Die werkt alleen zolang p2 nog niet verwijderd is.
+
+Belangrijk:
+- Het script is zo gemaakt dat de ISO tijdens het kopiëren nog op p2 staat.
+- Daarom moet p2 groot genoeg blijven voor de ISO tot de kopie klaar is.
+- Onderbreek het script niet tijdens het verkleinen of kopiëren.
+- Als het verkleinen mislukt, blijft p2 bestaan en blijft Ubuntu bootbaar.
+- Als p3 al bestaat, slaat het script de creatie over en gaat het verder.
+
+6.4 Boot de Omarchy-ISO vanaf p3
+
+1. Herstart.
+2. Kies in GRUB:
+     Omarchy 4.5.0 ISO (staging)
+3. De ISO wordt via loopback vanaf p3 gestart.
+4. Gebruik NIET `copytoram=y`; deze laptop heeft maar 3,4 GiB RAM.
+   Het staging-menu gebruikt `copytoram=n`.
+5. De gebruikte ISO-parameters zijn:
+     archisobasedir=arch
+     img_dev=UUID=0f0f0f0f-1111-2222-3333-444444444444
+     img_loop="/omarchy-4.5.0-x86.iso"
+     copytoram=n
+     initramfs_options=size=90%
+     quiet splash
+     xe.enable_panel_replay=0
+     initramfs_async=0
+     intel_idle.states_off=0x3fc
+
+6.5 Verwijder de oude Ubuntu-root (p2)
+
+Doe dit pas als de ISO goed is gestart en je zeker weet dat p3 bestaat.
+
+1. In de live ISO: druk op Ctrl+Alt+F2.
+2. Log in als root. Er is geen wachtwoord.
+3. Voer uit:
+     sh /run/archiso/img_dev/delete-old-ubuntu.sh
+4. Het script verwijdert alleen /dev/mmcblk0p2.
+5. p1 (oude ESP) en p3 (ISO + backup) blijven staan.
+6. Controleer met:
+     lsblk -o NAME,SIZE,FSTYPE,LABEL,PARTTYPENAME /dev/mmcblk0
+7. Herstart daarna.
+
+Als je twijfelt: STOP. Je kunt beter opnieuw opstarten en eerst kijken dan
+per ongeluk p1 of p3 verwijderen.
+
+6.6 Installeer Omarchy
+
+1. Start de Omarchy-ISO opnieuw vanaf p3.
+2. Kies in de installer:
+     /dev/mmcblk0
+3. Kies:
+     Free space / Vrije ruimte
+   Kies NIET "full disk" of "volledig wissen".
+4. De installer maakt in de vrije ruimte een nieuwe ESP en een btrfs-root.
+5. Gebruik gebruikersnaam `deminidj` als dat kan.
+6. Laat de installatie niet onderbreken.
+7. Na de installatie: herstart.
+
+Belangrijk:
+- De oude p1 (ESP) bestaat nog. De installer kan een nieuwe ESP maken.
+- De oude p3 (staging) bestaat nog.
+- Als de laptop nu de oude GRUB van p1 start, zie je het staging-menu.
+  Gebruik dan het UEFI/bootmenu van de laptop (vaak F9 of Esc; kijk wat
+  het scherm zegt) om de nieuwe Omarchy/Arch-ingang te kiezen.
+- Verwijder p1 en p3 pas als Omarchy bewezen goed start en de backup is
+  teruggezet.
+
+6.7 Backup terugzetten
+
+Zie sectie 5. Kort:
+  sudo mkdir -p /mnt/stage
+  sudo mount /dev/mmcblk0p3 /mnt/stage
+  cd /mnt/stage
+  sha256sum -c SHA256SUMS
+  sudo tar --zstd -xpf omarchy-backup-20261202-v2.tar.zst -C /home/deminidj
+
+Daarna:
+- Wallpapers uit `Standaardproject/wallpapers/` naar een map in je home kopiëren.
+- F-key-remapper en freeze-fix toepassen (sectie 7).
+- Testen of alles werkt.
+- Pas daarna de oude p1/p3 opruimen.
+
+6.8 Oude partities opruimen en root vergroten
+
+Doe dit ALLEEN als:
+- Omarchy normaal opstart zonder p3.
+- De backup is teruggezet en gecontroleerd.
+- Je zeker weet welke partities oud zijn.
+
+Controleer eerst:
+  lsblk -f /dev/mmcblk0
+
+Oud:
+- p1: 1 GiB FAT32 met UUID A6D7-6A7F
+- p3: 8 GiB ext4 met label OMARCHY_STAGE
+Nieuw:
+- de ESP en btrfs-root die de Omarchy-installer heeft gemaakt.
+
+Verwijder alleen de oude p1 en p3. Partitionummers kunnen door de installer
+zijn hergebruikt; kijk dus naar UUID/label/grootte, niet alleen naar het nummer.
+Voorbeeld met parted (alleen ter illustratie; controleer eerst):
+  sudo parted /dev/mmcblk0 print
+  sudo parted /dev/mmcblk0 rm <oud-partitienummer>
+  sudo partprobe /dev/mmcblk0
+
+Daarna de root vergroten:
+- Bij btrfs:
+    sudo btrfs filesystem resize max /
+- Bij ext4:
+    sudo growpart /dev/mmcblk0 <rootpartitienummer>
+    sudo resize2fs /dev/mmcblk0p<rootpartitienummer>
+
+Als je niet zeker weet welk nummer je moet hebben: stop en vraag om hulp.
+Een verkeerde `rm` kan de nieuwe Omarchy-installatie wissen.
+
+
+================================================================================
+7. NA DE INSTALLATIE: CHROMEBOOK-FIXES OP OMARCHY/HYPRLAND
+================================================================================
+
+7.1 AC-freeze workaround
+
+De systemd-service en udev-regel zijn distributie-onafhankelijk genoeg.
+Vanuit de staging-partitie:
+  cd /mnt/stage/Standaardproject
+  sudo ./ac-freeze-workaround/install.sh
+
+De gsettings-regels zijn GNOME-specifiek. Op Hyprland zullen ze falen of
+worden overgeslagen; dat is niet erg. De kern van de fix is:
+- GOOG0003:00 unbinden van cros-usbpd-notify-acpi.
+- GOOG0004:00 / charger met rust laten.
+
+Controleren:
+  systemctl status fix-cros-usbpd-freeze.service --no-pager
+  ls /sys/bus/platform/drivers/cros-usbpd-notify-acpi
+  ls /sys/bus/platform/drivers/cros-usbpd-charger
+
+Als de notify-driver niet bestaat, is de fix niet nodig. Als de service
+faalt, bekijk:
+  journalctl -u fix-cros-usbpd-freeze.service -b
+
+7.2 F-key-remapper op Hyprland
+
+De evdev/uinput-remapper is niet echt GNOME-afhankelijk; hij grijpt het
+toetsenbord op evdev-niveau. De GNOME-keybindings uit `install.sh` werken
+op Hyprland niet. Je moet dus twee dingen apart doen:
+
+A. De remapper zelf installeren.
+B. De Hyprland-keybindings maken voor de toetsen die de remapper uitstuurt.
+
+A. Benodigde Arch-pakketten:
+  sudo pacman -S python-evdev ydotool brightnessctl libcanberra wtype
+  # Als ydotool niet in de repo staat, gebruik de AUR.
+  # wireplumber en util-linux zitten al in Omarchy.
+
+A. uinput aanzetten:
+  sudo modprobe uinput
+  echo uinput | sudo tee /etc/modules-load.d/uinput.conf
+  echo 'KERNEL=="uinput", GROUP="input", MODE="0660", OPTIONS+="static_node=uinput"' | sudo tee /etc/udev/rules.d/90-uinput.rules
+  sudo groupadd -f input
+  sudo usermod -aG input "$USER"
+  sudo udevadm control --reload-rules
+  sudo udevadm trigger --name-match=uinput
+  # Log daarna uit en weer in.
+
+A. Bestanden kopiëren:
+  mkdir -p ~/.local/bin ~/.config/systemd/user
+  cp /mnt/stage/Standaardproject/gnome-keys/bin/gnome-fkeys.py ~/.local/bin/
+  cp /mnt/stage/Standaardproject/gnome-keys/bin/gnome-send-key ~/.local/bin/
+  cp /mnt/stage/Standaardproject/gnome-keys/bin/gnome-brightness-step ~/.local/bin/
+  cp /mnt/stage/Standaardproject/gnome-keys/bin/open-emote.sh ~/.local/bin/
+  chmod +x ~/.local/bin/gnome-fkeys.py ~/.local/bin/gnome-send-key ~/.local/bin/gnome-brightness-step ~/.local/bin/open-emote.sh
+
+Let op: de scripts bevatten hardcoded paden naar /home/deminidj.
+Als je Omarchy-gebruiker anders heet, pas die paden aan met een editor.
+
+A. Service:
+  cp /mnt/stage/Standaardproject/gnome-keys/systemd-user/gnome-fkeys.service ~/.config/systemd/user/
+  systemctl --user daemon-reload
+  systemctl --user enable --now gnome-fkeys.service
+
+A. Testen:
+  journalctl --user -u gnome-fkeys.service -b
+  systemctl --user status gnome-fkeys.service --no-pager
+
+B. Hyprland-keybindings
+
+De remapper stuurt deze toetsen uit:
+- F1 -> Alt+Left
+- F2 -> Alt+Right
+- F3 -> Ctrl+R
+- F4 -> ScrollLock
+- F5 -> Print
+- F6/F7 -> XF86MonBrightnessDown/Up
+- F8 -> XF86AudioMute
+- F9/F10 -> XF86AudioLowerVolume/RaiseVolume
+- Super+F1..F12 -> echte F1..F12
+- Alt+F6/F7 -> brightnessctl via gnome-brightness-step
+- Alt+F9/F10 -> volume via native keys
+
+Op Hyprland moeten de volgende acties nog ergens aan gekoppeld worden:
+- ScrollLock -> fullscreen
+- Print -> screenshot
+- XF86 brightness/volume/mute -> brightnessctl/wpctl
+- Super+B/F/T/Backspace/period -> apps/acties
+- Beide Shifts -> Caps Lock
+
+Voorbeeld voor ~/.config/hypr/bindings.conf (pas aan op je eigen setup;
+kijk eerst wat Omarchy al heeft en voorkom dubbele binds):
+
+  # Apps
+  bind = SUPER, B, exec, firefox
+  bind = SUPER, F, exec, nautilus
+  bind = SUPER, T, exec, alacritty
+  bind = SUPER, BackSpace, exec, wtype -k Delete
+  bind = SUPER, period, exec, ~/.local/bin/open-emote.sh
+
+  # Fullscreen via F4/ScrollLock
+  bind = , Scroll_Lock, fullscreen, 0
+
+  # Screenshot via F5/Print (gebruik Omarchy's screenshot-tool)
+  bind = , Print, exec, hyprshot -m region --clipboard-only
+
+  # Helderheid (F6/F7 en Alt+F6/F7)
+  bindel = , XF86MonBrightnessDown, exec, brightnessctl set 5%-
+  bindel = , XF86MonBrightnessUp, exec, brightnessctl set +5%
+
+  # Volume (F8/F9/F10)
+  bindel = , XF86AudioMute, exec, wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
+  bindel = , XF86AudioLowerVolume, exec, wpctl set-volume @DEFAULT_AUDIO_SINK@ 1%-
+  bindel = , XF86AudioRaiseVolume, exec, wpctl set-volume @DEFAULT_AUDIO_SINK@ 1%+
+
+  # Beide Shifts = Caps Lock (in de input-sectie van hyprland.conf)
+  input {
+      kb_options = shift:both_capslock
+  }
+
+Belangrijk:
+- `alacritty` is een voorbeeld; gebruik de terminal die Omarchy gebruikt.
+- `hyprshot` is een voorbeeld; als Omarchy een andere screenshot-tool heeft,
+  gebruik die.
+- `wtype` moet geïnstalleerd zijn voor Delete; anders gebruik je
+  `ydotool key 111:1 111:0`.
+- Als een toets al door Omarchy is gebonden, voeg hem niet dubbel toe.
+- Test met `wev` of `hyprctl` als een keysym niet werkt. Soms heet ScrollLock
+  anders in Hyprland.
+- De remapper blijft Super+F1..F12 als echte F-toetsen doorgeven.
+
+Als de remapper niet start:
+- Controleer of /dev/uinput bestaat.
+- Controleer of je in de input-groep zit (opnieuw inloggen).
+- Controleer of python3-evdev werkt:
+    python3 -c 'import evdev; print(evdev.__version__)'
+- Bekijk de journal:
+    journalctl --user -u gnome-fkeys.service -b
+
+Als de remapper wel start maar niets doet:
+- Controleer of hij het juiste toetsenbord pakt.
+- Het script kiest het apparaat met "AT Translated Set 2 keyboard" of iets
+  met "keyboard"/"internal"/"spi" in de naam.
+- Op een andere laptop kan de naam anders zijn; pas `find_keyboard()` aan.
+
+7.3 Wallpapers en thema
+
+- Kopieer de wallpapers:
+    mkdir -p ~/Afbeeldingen/wallpapers
+    cp /mnt/stage/Standaardproject/wallpapers/*.png ~/Afbeeldingen/wallpapers/
+- Stel ze in via Omarchy/Hyprland.
+- De GNOME-thema's (Yaru-red-dark) zijn niet standaard op Arch. Als je ze
+  wilt, installeer ze via de AUR of gebruik een Omarchy-thema.
+- De dconf-bestanden zijn vooral referentie; Hyprland gebruikt geen dconf.
+
+7.4 Emote
+
+- Installeer Flatpak als dat nog niet bestaat.
+- Installeer Emote:
+    flatpak install flathub com.tomjwatson.Emote
+- Test:
+    ~/.local/bin/open-emote.sh
+- Koppel Super+. aan open-emote.sh in Hyprland.
+
+7.5 Overige persoonlijke bestanden
+
+- De backup bevat Documenten, Afbeeldingen, Video's, Muziek, Projecten,
+  Bureaublad, Sjablonen en Openbaar.
+- Firefox/Thunderbird: de oude snap-profielen zijn referentie. Op Arch
+  gebruik je de native of flatpak-versies en importeert wat nodig is.
+- SSH/GPG: controleer de rechten na het uitpakken.
+- Minecraft: alleen profiles zijn bewaard; assets/libraries zijn verwijderd
+  en moeten opnieuw worden gedownload.
+- GNOME Boxes VM's en Sober/Roblox-data zijn verwijderd en zitten niet in
+  de backup.
+
+
+================================================================================
+8. DIT OP EEN TWEEDE LAPTOP DOEN
+================================================================================
+
+8.1 Als de tweede laptop tijdelijk is
+
+Gebruik hem om:
+- Dit tekstbestand te lezen.
+- De repo te clonen of te bewaren.
+- Een kopie van de backup te bewaren.
+- De stappen voor te bereiden terwijl de Chromebook bezig is.
+
+Kopieer naar de tweede laptop:
+- CHROMEBOOK-ALLES.txt (dit bestand)
+- De repo (of `git clone`)
+- De backup `omarchy-backup-20261202-v2.tar.zst`
+- Eventueel de ISO, als je daar verder wilt testen.
+
+Controleer de backup op de tweede laptop:
+  echo '78346c96dd87b186dc5feb87786ba7d6208ca66020b02d04fb85553d4b9bd6d6  /pad/naar/omarchy-backup-20261202-v2.tar.zst' | sha256sum -c -
+
+8.2 Als de tweede laptop Ubuntu/GNOME is en je wilt dezelfde setup
+
+Dit werkt alleen als het ook een Chromebook is met dezelfde F-toetsen en
+eventueel dezelfde GOOG0003:00-freeze.
+
+  sudo apt update
+  sudo apt install -y git
+  git clone https://github.com/TheRealMiniDJ/gnome-chromebook-keys.git
+  cd gnome-chromebook-keys
+
+  # Alleen sneltoetsen/F-toetsen:
+  ./install.sh
+
+  # Met AC-freeze workaround (alleen bij bekende GOOG0003:00-freeze):
+  ./freeze
+
+Daarna:
+- Uitloggen en opnieuw inloggen.
+- Testen: F1-F10, Super+F1..F12, Alt+F6/F7, Alt+F9/F10, Super+.
+- Emote installeren als je die wilt:
+    flatpak install flathub com.tomjwatson.Emote
+
+8.3 Als de tweede laptop Arch/Hyprland is
+
+Volg sectie 7. De GNOME-install.sh werkt daar niet; gebruik de losse
+bestanden en Hyprland-keybindings.
+
+8.4 Als de tweede laptop geen Chromebook is
+
+- Gebruik alleen de persoonlijke bestanden uit de backup.
+- Draai de F-key-remapper niet zomaar; die is specifiek voor deze
+  Chromebook-toetsen.
+- Draai de AC-freeze workaround niet; die is specifiek voor GOOG0003:00.
+- De wallpapers, documenten, SSH/GPG en eventueel Emote kun je wel gebruiken.
+
+8.5 Als je later teruggaat naar deze Chromebook
+
+- Neem de backup en de repo mee terug.
+- Zet de backup terug zoals in sectie 5.
+- Controleer de checksum voordat je uitpakt.
+- Pas daarna de fixes toe.
+- Verwijder oude partities pas als alles werkt.
+
+
+================================================================================
+9. WAARSCHUWINGEN, CHECKS EN HERSTEL
+================================================================================
+
+9.1 De belangrijkste waarschuwingen
+
+- Gebruik geen "full disk" / "volledig wissen" zolang de ISO op p3 staat.
+  De installer zou de ISO wissen voordat hij klaar is.
+- Verwijder p1 of p3 niet voordat Omarchy goed start en de backup terug is.
+- Gebruik `rd.break=pre-mount`, niet `break=premount`.
+- Gebruik `copytoram=n`, niet `copytoram=y` (3,4 GiB RAM).
+- Draai `offline-shrink.sh` niet vanuit een normale Ubuntu-sessie.
+  Het script controleert dit en weigert, maar doe het niet handmatig.
+- Onderbreek het verkleinen of kopiëren niet.
+- Houd de stroomadapter aangesloten.
+- Er is geen USB-rollback. De backup en p3 zijn je enige terugval.
+- Bewaar de backup ook buiten deze laptop.
+
+9.2 Checks voor je begint
+
+  # Schijf
+  lsblk -o NAME,SIZE,FSTYPE,LABEL,UUID,MOUNTPOINTS /dev/mmcblk0
+
+  # ISO
+  echo '5d6288bc57f96f6231719830457582c846a2291985201c36a9a7d1216978b00f  /home/deminidj/Downloads/omarchy-4.5.0-x86.iso' | sha256sum -c -
+
+  # Backup
+  echo '78346c96dd87b186dc5feb87786ba7d6208ca66020b02d04fb85553d4b9bd6d6  /home/deminidj/omarchy-backup-20261202-v2.tar.zst' | sha256sum -c -
+
+  # GRUB-ingang
+  sudo grep -A8 'initramfs shell' /boot/grub/grub.cfg
+  grep -E '^GRUB_TIMEOUT' /etc/default/grub
+
+  # Script-syntax
+  sh -n ~/Documenten/Standaardproject/omarchy/offline-shrink.sh
+  bash -n ~/Documenten/Standaardproject/omarchy/setup-omarchy-grub.sh
+
+9.3 Als GRUB niet verschijnt
+
+- Houd Esc of Shift ingedrukt tijdens het aanzetten.
+- Of wijzig tijdelijk /etc/default/grub:
+    GRUB_TIMEOUT_STYLE=menu
+    GRUB_TIMEOUT=15
+  en daarna:
+    sudo update-grub
+
+9.4 Als de initramfs-shell niet verschijnt
+
+- Controleer of de GRUB-entry `rd.break=pre-mount` bevat.
+- Niet `break=premount` gebruiken.
+- Als je de normale Ubuntu-entry handmatig aanpast, voeg toe:
+    rd.break=pre-mount
+- De prompt hoort iets als `pre-mount` te zijn.
+
+9.5 Als het shrink-script stopt
+
+- Lees de foutmelding.
+- Als de ISO/backup-checksum fout is: stop, herstel de bron, probeer opnieuw.
+- Als het verkleinen niet lukt: p2 is nog intact; Ubuntu blijft bootbaar.
+- Als p3 niet verschijnt: controleer `lsblk` en `partprobe`.
+- Als p3 al bestaat: het script slaat de creatie over.
+- Als de kopie naar p3 mislukt: p2 is nog intact; je kunt opnieuw opstarten
+  en het script opnieuw draaien.
+
+9.6 Als de Omarchy-ISO niet start
+
+- Controleer of p3 bestaat en of de ISO erop staat.
+- Controleer de GRUB-entry en de UUID van p3.
+- Probeer in GRUB de commando-regel handmatig:
+    ls
+    search --no-floppy --fs-uuid --set=root 0f0f0f0f-1111-2222-3333-444444444444
+    ls /
+  Daar moet omarchy-4.5.0-x86.iso staan.
+- Controleer of `loopback`, `iso9660`, `ext2`, `part_gpt` modules beschikbaar zijn.
+
+9.7 Als de installer geen vrije ruimte ziet
+
+- Controleer of p2 echt verwijderd is:
+    lsblk -o NAME,SIZE,FSTYPE,LABEL /dev/mmcblk0
+- De vrije ruimte moet ongeveer 49 GiB zijn.
+- Herstart de ISO en probeer opnieuw.
+- Kies niet "full disk".
+
+9.8 Als Omarchy niet start na de installatie
+
+- Start de ISO opnieuw vanaf p3.
+- Controleer met `lsblk -f` welke ESP en root de installer heeft gemaakt.
+- Gebruik het UEFI/bootmenu om de nieuwe Omarchy/Arch-ingang te kiezen.
+- Je kunt vanuit de live ISO de nieuwe installatie bekijken en zo nodig
+  opnieuw installeren. De backup staat nog op p3.
+
+9.9 Als je de freeze-fix wilt testen
+
+- Sluit de charger aan.
+- Controleer:
+    systemctl status fix-cros-usbpd-freeze.service --no-pager
+    ls /sys/bus/platform/drivers/cros-usbpd-notify-acpi
+- Trek voorzichtig de stekker eruit en kijk of de laptop niet vastloopt.
+- Als het toch vastloopt: harde reset, daarna controleren of de service
+  echt actief is en of GOOG0003:00 losgekoppeld is.
+
+9.10 Als de F-toetsen niet werken
+
+- Controleer de user-service:
+    systemctl --user status gnome-fkeys.service --no-pager
+    journalctl --user -u gnome-fkeys.service -b
+- Controleer /dev/uinput en de input-groep.
+- Log uit en weer in.
+- Test op een tty of de remapper draait.
+- Op Hyprland: controleer of de juiste keysyms zijn gebonden.
+
+
+================================================================================
+10. BESTANDEN, PADEN EN CHECKSUMS
+================================================================================
+
+Repo:
+  /home/deminidj/Documenten/Standaardproject
+  https://github.com/TheRealMiniDJ/gnome-chromebook-keys.git
+
+Belangrijkste bestanden:
+  README.md
+  CHROMEBOOK-ALLES.txt                 - dit bestand
+  install.sh                           - Ubuntu/GNOME totaalinstallatie
+  freeze                               - install.sh + AC-freeze workaround
+  gnome-keys/install.sh                - F-toetsen, shortcuts, Emote
+  gnome-keys/bin/gnome-fkeys.py        - evdev/uinput-remapper
+  gnome-keys/bin/gnome-send-key        - ydotool-hulp
+  gnome-keys/bin/gnome-brightness-step - helderheid
+  gnome-keys/bin/open-emote.sh         - Emote
+  gnome-keys/systemd-user/gnome-fkeys.service
+  ac-freeze-workaround/install.sh      - freeze-fix installer
+  ac-freeze-workaround/fix-cros-usbpd-unbind.sh
+  ac-freeze-workaround/fix-cros-usbpd-freeze.service
+  ac-freeze-workaround/99-cros-usbpd-no-notify.rules
+  ac-freeze-workaround/README.md
+  omarchy/setup-omarchy-grub.sh        - GRUB initramfs-ingang
+  omarchy/offline-shrink.sh            - p2 verkleinen + p3 staging
+  omarchy/backup-home.sh               - persoonlijke backup maken
+  backup/gnome-keybindings-backup.txt  - volledige keybinding-dump
+  backup/gnome-dconf-backup.txt        - GNOME-dconf
+  backup/gtk-dconf-backup.txt          - GTK-dialoog
+  backup/gnome-fkeys.py                - kopie van de remapper
+  backup/gnome-fkeys.service           - kopie van de service
+  backup/99-cros-usbpd-no-notify.rules - kopie van de udev-regel
+  backup/fix-ac-unplug-freeze.sh       - status/apply-script
+  backup/fix-cros-usbpd-freeze.service - kopie van de service
+  backup/com.tomjwatson.Emote.desktop  - Emote launcher
+  backup/com.tomjwatson.Emote.autostart.desktop
+  backup/open-emote.sh
+  wallpapers/Stonking_Stingray_Minimal_Light_by_dmxplx.png
+  wallpapers/Stonking_Stingray_Minimal_Dark_by_dmxplx.png
+
+Omarchy staging (na offline-shrink.sh):
+  p3 label: OMARCHY_STAGE
+  p3 UUID:  0f0f0f0f-1111-2222-3333-444444444444
+  p3 inhoud:
+    /omarchy-4.5.0-x86.iso
+    /omarchy-backup-20261202-v2.tar.zst
+    /omarchy-backup-20261202-v2.tar.zst.list
+    /SHA256SUMS
+    /delete-old-ubuntu.sh
+    /RESTORE.md
+    /Standaardproject/...
+
+Checksums:
+  ISO:
+    5d6288bc57f96f6231719830457582c846a2291985201c36a9a7d1216978b00f
+    /home/deminidj/Downloads/omarchy-4.5.0-x86.iso
+    6.540.910.592 bytes
+
+  Backup:
+    78346c96dd87b186dc5feb87786ba7d6208ca66020b02d04fb85553d4b9bd6d6
+    /home/deminidj/omarchy-backup-20261202-v2.tar.zst
+    170.121.924 bytes
+    2819 entries
+
+  Backup-lijst:
+    /home/deminidj/omarchy-backup-20261202-v2.tar.zst.list
+
+Schijf:
+  /dev/mmcblk0              62.537.072.640 bytes
+  /dev/mmcblk0p1            1.127.219.200 bytes  FAT32 ESP  UUID A6D7-6A7F
+  /dev/mmcblk0p2           61.407.756.288 bytes  ext4 root  UUID 8cfaa609-691f-4393-a171-716b4e3ba119
+  p2 huidige mount         /
+  p1 huidige mount         /boot/efi
+
+GRUB:
+  Menu zichtbaar:           GRUB_TIMEOUT_STYLE=menu
+  Timeout:                  GRUB_TIMEOUT=15
+  Entry:                    Ubuntu (initramfs shell - Omarchy prep)
+  Kernel:                   /boot/vmlinuz-7.3.0-11-generic
+  Initrd:                   /boot/initrd.img-7.3.0-11-generic
+  Kernel-parameters:        root=UUID=8cfaa609-691f-4393-a171-716b4e3ba119
+                            ro quiet splash rd.break=pre-mount
+  Oude ESP-wrapper backup:  /boot/efi/EFI/ubuntu/grub.cfg.ubuntu-original
+                            (wordt gemaakt zodra offline-shrink.sh de ESP omzet)
+
+Wat verwijderd is (niet in backup):
+- Oude mislukte backup van 4,9 GB
+- Cutefish ISO van 1,6 GB
+- Gedownloade .deb-bestanden
+- GNOME Boxes VM
+- Sober/Roblox-data
+- Snap- en Flatpak-payloads
+- Gebruikerscaches en Trash
+- Minecraft assets/libraries
+- Omarchy-inspectietroep
+- /tmp initrd-inspectietroep
+
+Deze bestanden komen niet terug. De persoonlijke data die we wilden bewaren
+zit in de backup en in de repo.
+
+Einde van het document.
+================================================================================

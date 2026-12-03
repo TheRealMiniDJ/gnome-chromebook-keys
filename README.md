@@ -2,6 +2,12 @@
 
 Repo met mijn Chromebook+Ubuntu GNOME setup.
 
+## Complete overdracht / Omarchy-migratie
+
+Zie [`CHROMEBOOK-ALLES.txt`](CHROMEBOOK-ALLES.txt) voor alles op één rij:
+sneltoetsen, F-toetsen, AC-freeze workaround, backup, wallpapers, de
+Omarchy-installatie zonder USB en de Hyprland-aantekeningen.
+
 ## Snel installeren (alles)
 
 ```bash
