@@ -30,7 +30,10 @@ BELANGRIJK:
 
 Maak geen keuze die "volledig wissen" of "full disk" heet zolang de ISO op
 p3 staat. De ISO staat dan op dezelfde schijf en zou tijdens de installatie
-gewist worden. Gebruik altijd "Free space" / "Vrije ruimte".
+gewist worden. Gebruik daarom "Free space" / "Vrije ruimte" en ruim daarna
+de oude partities op. Dat is het veilige full-disk-equivalent: het
+eindresultaat is alleen Omarchy op de eMMC, met één ESP die elk
+UEFI-systeem nodig heeft.
 
 
 ================================================================================
@@ -76,7 +79,8 @@ Huidige staat:
 [ ] Omarchy installeren.
 [ ] Backup terugzetten.
 [ ] Chromebook-fixes toepassen.
-[ ] Oude p1/p3 opruimen en Omarchy-root vergroten.
+[ ] p3 opruimen en Omarchy-root vergroten.
+[ ] Oude p1 opruimen alleen als hij niet de actieve ESP is.
 
 
 ================================================================================
@@ -577,19 +581,24 @@ per ongeluk p1 of p3 verwijderen.
 3. Kies:
      Free space / Vrije ruimte
    Kies NIET "full disk" of "volledig wissen".
-4. De installer maakt in de vrije ruimte een nieuwe ESP en een btrfs-root.
+   Dit is de veilige route naar hetzelfde eindresultaat. De installer mag
+   de ISO op p3 niet wissen voordat hij klaar is.
+4. De installer gebruikt de vrije ruimte tussen p1 en p3. Meestal hergebruikt
+   hij p1 als ESP; soms maakt hij een nieuwe ESP. Beide is goed.
 5. Gebruik gebruikersnaam `deminidj` als dat kan.
 6. Laat de installatie niet onderbreken.
 7. Na de installatie: herstart.
 
 Belangrijk:
-- De oude p1 (ESP) bestaat nog. De installer kan een nieuwe ESP maken.
-- De oude p3 (staging) bestaat nog.
+- De oude p1 (ESP) bestaat nog. Als hij nu de actieve ESP is, laat hem dan
+  staan; dat is normaal. Elke UEFI-installatie heeft een ESP nodig.
+- De oude p3 (staging) bestaat nog. Die verwijder je pas na de eerste goede
+  Omarchy-start en het terugzetten van de backup.
 - Als de laptop nu de oude GRUB van p1 start, zie je het staging-menu.
   Gebruik dan het UEFI/bootmenu van de laptop (vaak F9 of Esc; kijk wat
   het scherm zegt) om de nieuwe Omarchy/Arch-ingang te kiezen.
-- Verwijder p1 en p3 pas als Omarchy bewezen goed start en de backup is
-  teruggezet.
+- Verwijder p1 alleen als hij niet de actieve ESP is. Verwijder p3 pas als
+  Omarchy bewezen goed start en de backup is teruggezet.
 
 6.7 Backup terugzetten
 
@@ -604,37 +613,85 @@ Daarna:
 - Wallpapers uit `Standaardproject/wallpapers/` naar een map in je home kopiëren.
 - F-key-remapper en freeze-fix toepassen (sectie 7).
 - Testen of alles werkt.
-- Pas daarna de oude p1/p3 opruimen.
+- Pas daarna p3 opruimen en de root vergroten.
+- De oude p1 alleen opruimen als hij niet de actieve ESP is.
 
-6.8 Oude partities opruimen en root vergroten
+6.8 Oude partities opruimen en root vergroten (full-disk-equivalent)
 
 Doe dit ALLEEN als:
-- Omarchy normaal opstart zonder p3.
+- Omarchy normaal opstart.
 - De backup is teruggezet en gecontroleerd.
-- Je zeker weet welke partities oud zijn.
+- Je zeker weet welke partitie je huidige root en ESP zijn.
 
 Controleer eerst:
-  lsblk -f /dev/mmcblk0
+  lsblk -o NAME,SIZE,FSTYPE,LABEL,UUID,MOUNTPOINTS /dev/mmcblk0
+  findmnt -no SOURCE,FSTYPE /
+  findmnt -no SOURCE,FSTYPE /boot/efi 2>/dev/null ||
+    findmnt -no SOURCE,FSTYPE /boot
 
 Oud:
-- p1: 1 GiB FAT32 met UUID A6D7-6A7F
-- p3: 8 GiB ext4 met label OMARCHY_STAGE
+- p1: 1 GiB FAT32 met UUID A6D7-6A7F (oude Ubuntu-ESP)
+- p3: 8 GiB ext4 met label OMARCHY_STAGE en
+      UUID 0f0f0f0f-1111-2222-3333-444444444444 (staging)
 Nieuw:
-- de ESP en btrfs-root die de Omarchy-installer heeft gemaakt.
+- de ESP die nu op /boot/efi of /boot staat
+- de root die nu op / staat (meestal btrfs)
 
-Verwijder alleen de oude p1 en p3. Partitionummers kunnen door de installer
-zijn hergebruikt; kijk dus naar UUID/label/grootte, niet alleen naar het nummer.
-Voorbeeld met parted (alleen ter illustratie; controleer eerst):
+Belangrijk:
+- Verwijder NOOIT de partitie die op / of op /boot/efi staat.
+- Is de oude p1 nu de actieve ESP? Laat hem staan. Dat is normaal; elke
+  UEFI-installatie heeft een ESP nodig. Je kunt hooguit de oude
+  Ubuntu-bestanden van die ESP opruimen.
+- Heeft de installer een nieuwe ESP gemaakt? Dan is de oude p1 niet meer
+  nodig. Verwijder hem alleen als je zeker weet dat de nieuwe ESP goed
+  start. De 1 GiB win je niet terug voor de root zonder partities te
+  verplaatsen; laat hem anders gewoon leeg staan.
+
+Stap 1: staging (p3) verwijderen
+  sudo umount /mnt/stage 2>/dev/null || true
   sudo parted /dev/mmcblk0 print
-  sudo parted /dev/mmcblk0 rm <oud-partitienummer>
+  # Zoek de partitie met label OMARCHY_STAGE / UUID 0f0f...
+  sudo parted /dev/mmcblk0 rm <p3-nummer>
   sudo partprobe /dev/mmcblk0
+  sudo udevadm settle
 
-Daarna de root vergroten:
-- Bij btrfs:
-    sudo btrfs filesystem resize max /
-- Bij ext4:
-    sudo growpart /dev/mmcblk0 <rootpartitienummer>
-    sudo resize2fs /dev/mmcblk0p<rootpartitienummer>
+Stap 2: root vergroten
+  lsblk -o NAME,SIZE,FSTYPE,MOUNTPOINTS /dev/mmcblk0
+  # <root-nummer> is de partitie die op / staat
+  sudo growpart /dev/mmcblk0 <root-nummer>
+  # Bij btrfs:
+  sudo btrfs filesystem resize max /
+  # Bij ext4:
+  sudo resize2fs /dev/mmcblk0p<root-nummer>
+
+Als growpart ontbreekt:
+  sudo pacman -S cloud-guest-utils
+  # Daarna de growpart-regel opnieuw.
+
+Stap 3 (optioneel): oude Ubuntu-ESP opruimen
+  # Alleen als p1 niet de actieve ESP is:
+  sudo mount /dev/mmcblk0p1 /mnt 2>/dev/null || true
+  sudo rm -rf /mnt/EFI/ubuntu
+  sudo umount /mnt 2>/dev/null || true
+  sudo efibootmgr
+  # Verwijder een oude Ubuntu-entry alleen als je zeker weet dat Omarchy
+  # via een andere entry start:
+  sudo efibootmgr -b <Boot-nummer> -B
+
+  # Is p1 wél de actieve ESP? Laat de partitie staan. Verwijder alleen
+  # oude Ubuntu-bestanden als je zeker weet dat je bootloader niet in
+  # /boot/efi/EFI/ubuntu staat.
+
+Controleer daarna:
+  df -h /
+  lsblk -f /dev/mmcblk0
+  findmnt /boot/efi
+
+Het eindresultaat:
+- Omarchy staat op de hele vrije ruimte.
+- p3 is weg.
+- De ESP is 1 GiB (normaal) en bevat alleen de Omarchy-bootloader.
+- Ubuntu is volledig weg.
 
 Als je niet zeker weet welk nummer je moet hebben: stop en vraag om hulp.
 Een verkeerde `rm` kan de nieuwe Omarchy-installatie wissen.
@@ -890,8 +947,10 @@ bestanden en Hyprland-keybindings.
 9.1 De belangrijkste waarschuwingen
 
 - Gebruik geen "full disk" / "volledig wissen" zolang de ISO op p3 staat.
-  De installer zou de ISO wissen voordat hij klaar is.
+  De installer zou de ISO wissen voordat hij klaar is. Gebruik "Free space"
+  en ruim daarna p3 op; dat geeft hetzelfde eindresultaat.
 - Verwijder p1 of p3 niet voordat Omarchy goed start en de backup terug is.
+  Als p1 de actieve ESP is, laat hem dan staan.
 - Gebruik `rd.break=pre-mount`, niet `break=premount`.
 - Gebruik `copytoram=n`, niet `copytoram=y` (3,4 GiB RAM).
 - Draai `offline-shrink.sh` niet vanuit een normale Ubuntu-sessie.

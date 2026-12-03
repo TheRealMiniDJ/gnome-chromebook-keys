@@ -191,6 +191,7 @@ if [ "$P2_SIZE_B" -gt $((22 * GIB)) ]; then
       run parted -s "$DISK" unit GiB resizepart 2 "$PART_GIB" ||
         die "parted could not resize partition 2"
       run partprobe "$DISK" || true
+      command -v udevadm >/dev/null 2>&1 && udevadm settle || true
       SHRUNK=1
       break
     fi
@@ -221,6 +222,7 @@ if [ ! -b "$STAGE" ]; then
   run parted -s "$DISK" unit B mkpart primary ext4 "$P3_START" "$P3_END" ||
     die "parted could not create p3"
   run partprobe "$DISK" || true
+  command -v udevadm >/dev/null 2>&1 && udevadm settle || true
 
   tries=0
   while [ ! -b "$STAGE" ] && [ "$tries" -lt 15 ]; do
@@ -373,7 +375,8 @@ menuentry 'Ubuntu (old root, only before deleting p2)' --id 'ubuntu-old' {
     insmod part_gpt
     insmod ext2
     search --no-floppy --fs-uuid --set=root $P2_UUID
-    configfile /boot/grub/grub.cfg
+    set prefix=(\$root)'/boot/grub'
+    configfile \$prefix/grub.cfg
 }
 EOF
 
