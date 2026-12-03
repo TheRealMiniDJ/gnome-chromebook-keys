@@ -1005,7 +1005,8 @@ bestanden en Hyprland-keybindings.
 - Als de ISO/backup-checksum fout is: stop, herstel de bron, probeer opnieuw.
 - Als het verkleinen niet lukt: p2 is nog intact; Ubuntu blijft bootbaar.
 - Als p3 niet verschijnt: controleer `lsblk` en `partprobe`.
-- Als p3 al bestaat: het script slaat de creatie over.
+- Als p3 al bestaat: het script hergebruikt en herformateert hem. De bron op
+  p2 wordt eerst opnieuw gecontroleerd, dus je kunt veilig opnieuw draaien.
 - Als de kopie naar p3 mislukt: p2 is nog intact; je kunt opnieuw opstarten
   en het script opnieuw draaien.
 
