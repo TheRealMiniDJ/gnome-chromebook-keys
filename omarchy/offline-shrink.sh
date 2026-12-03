@@ -96,8 +96,7 @@ The script will:
   - create p3 ($STAGE_GIB GiB) and copy the ISO + backup + repo to it;
   - point the old ESP's GRUB at p3.
 
-It will NOT touch p1 and will NOT delete p2. Nothing is written until you
-type YES.
+It will NOT delete p1 or p2. Nothing is written until you type YES.
 
 EOF
 
@@ -198,7 +197,8 @@ if [ "$P2_SIZE_B" -gt $((22 * GIB)) ]; then
     log "That size is still too small; repairing and trying a larger one"
     run e2fsck -f -y "$PART" || true
   done
-  [ "$SHRUNK" -eq 1 ] || die "could not shrink the filesystem; nothing on p2 was deleted"
+  [ "$SHRUNK" -eq 1 ] ||
+    die "could not shrink the filesystem; p2 is still intact and Ubuntu should still boot"
 else
   log "Partition 2 is already small; skipping the shrink"
 fi
