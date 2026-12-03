@@ -670,9 +670,10 @@ Als growpart ontbreekt:
 
 Stap 3 (optioneel): oude Ubuntu-ESP opruimen
   # Alleen als p1 niet de actieve ESP is:
-  sudo mount /dev/mmcblk0p1 /mnt 2>/dev/null || true
-  sudo rm -rf /mnt/EFI/ubuntu
-  sudo umount /mnt 2>/dev/null || true
+  sudo mkdir -p /mnt/oldesp
+  sudo mount /dev/mmcblk0p1 /mnt/oldesp
+  sudo rm -rf /mnt/oldesp/EFI/ubuntu
+  sudo umount /mnt/oldesp
   sudo efibootmgr
   # Verwijder een oude Ubuntu-entry alleen als je zeker weet dat Omarchy
   # via een andere entry start:
