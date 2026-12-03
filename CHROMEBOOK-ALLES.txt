@@ -93,6 +93,8 @@ Stop als:
 4.2 Maak de tijdelijke hulppartitie
 
 Wat:
+- Verklein zo nodig eerst de bestaande systeempartitie. De ISO moet tijdens
+  het kopieren nog op de oude partitie blijven staan.
 - Maak een tijdelijke hulppartitie van 8 GiB aan het einde van de schijf.
 - Zet de ISO, de backup en de repo erop.
 - Controleer de kopieen met SHA-256.
